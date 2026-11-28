@@ -1311,6 +1311,23 @@ function creativeInstallUi() {
     }
     [["mp-bestiary", true], ["mp-grid"], ["mp-fog"], ["mp-light"], ["mp-walls-vis"], ["mp-zo"], ["mp-zi"], ["mp-secret-view", true], ["mp-reset-fog"], ["mp-clear-fog"], ["mp-clear-walls", true], ["mp-clear-edges", true], ["mp-world-move", true], ["mp-world-spawn", true], ["mp-world-portal", true], ["mp-world-local-portal", true], ["mp-export-catalog", true], ["mp-export", true]].forEach(function(entry) { moveToolButton(entry[0], entry[1]); });
     [["mp-tile-size-wrap"], ["mp-hex-wrap"], ["mp-speed-wrap"], ["mp-block", true], ["mp-lr", true]].forEach(function(entry) { moveMapControl(entry[0], entry[1]); });
+  } else {
+    // Mapa-múndi (hexagonal): leva as ferramentas de viagem para o painel do editor
+    var worldExtraSlot = shell.querySelector("#mp-creator-extra-slot");
+    var worldMapControls = shell.querySelector("#mp-creator-map-controls");
+    [["mp-world-move", true], ["mp-world-spawn", true], ["mp-world-portal", true], ["mp-world-local-portal", true], ["mp-export", true], ["mp-export-catalog", true]].forEach(function(entry) {
+      var node = R.querySelector("#" + entry[0]);
+      if (!node || !worldExtraSlot) return;
+      node.classList.add("mp-creator-tool", "mp-creator-tool-legacy");
+      if (entry[1]) node.classList.add("mp-creator-tool-wide");
+      worldExtraSlot.appendChild(node);
+    });
+    var worldExportButton = R.querySelector("#mp-export");
+    if (worldExportButton) worldExportButton.classList.add("mp-creator-export-current-map");
+    ["mp-hex-wrap", "mp-speed-wrap"].forEach(function(id) {
+      var node = R.querySelector("#" + id);
+      if (node && worldMapControls) worldMapControls.appendChild(node);
+    });
   }
   var modeSwitch = R.querySelector(".mp-mode-switch");
   if (modeSwitch) shell.querySelector(".mp-creator-topbar").appendChild(modeSwitch);
