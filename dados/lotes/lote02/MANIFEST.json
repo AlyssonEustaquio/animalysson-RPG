@@ -1,0 +1,28 @@
+{
+  "package": "Animalysson RPG — Lote 02",
+  "dataset": "subclasses_srd_2024",
+  "status": "validado estruturalmente",
+  "ruleset": "D&D 5e revisado 2024 / SRD 5.2.1",
+  "subclasses_count": 12,
+  "feature_records_count": 53,
+  "spell_granting_subclasses_count": 5,
+  "validation": {
+    "json_parse": true,
+    "unique_ids": true,
+    "features_have_required_fields": true,
+    "markdown_generated_from_json": true
+  },
+  "scope_limit": "Somente 12 subclasses incluídas no SRD 5.2.1; demais subclasses oficiais e material de 2014 não estão neste lote.",
+  "files": [
+    "subclasses.json",
+    "SUBCLASSES.md",
+    "README.md",
+    "LICENSE.txt"
+  ],
+  "sha256": {
+    "subclasses.json": "6b67e72b78fdacb251571dd2d1b4a803f65ee26eed93d8c3e433328746a032df",
+    "SUBCLASSES.md": "9499189a04340117bb63e732b13e03b6bea1a104d3e816338bbfa5bdfbf03664",
+    "README.md": "cf7add4da89760bde34c3fd577b6ba9ebd4d8579a0d790250d7db4f552e07024",
+    "LICENSE.txt": "f85490fdb6be262ab526d9d28cca4ca670d0644ff808bd8bf3c4833eedf7b38c"
+  }
+}

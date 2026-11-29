@@ -18,6 +18,7 @@ function carregarFicha() {
       if (atual && typeof atual === "object" && !Array.isArray(atual) && dados[k] && typeof dados[k] === "object") S[k] = Object.assign({}, atual, dados[k]);
       else S[k] = dados[k];
     });
+    if (S.sub && window.ALIAS_SUB_ANTIGO && window.ALIAS_SUB_ANTIGO[S.sub]) S.sub = window.ALIAS_SUB_ANTIGO[S.sub];
     if (S.cls !== null && !CL[S.cls]) S.cls = null;
     if (S.sp !== null && !SP[S.sp]) S.sp = null;
     if (S.bg !== null && !BG[S.bg]) S.bg = null;

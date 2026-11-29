@@ -1,0 +1,27 @@
+{
+  "package": "Animalysson RPG — Lote 03: Magias A (Acid Arrow–Awaken)",
+  "dataset": "spells_srd_2024_alpha_a",
+  "status": "validado estruturalmente",
+  "ruleset": "D&D 5e revisado 2024 / SRD 5.2.1",
+  "spell_count": 21,
+  "validation": {
+    "json_parse": true,
+    "unique_ids": true,
+    "required_fields_present": true,
+    "levels_in_range_0_9": true,
+    "markdown_generated_from_json": true
+  },
+  "scope_limit": "Lote parcial do catálogo de magias do SRD 5.2.1. Não representa ainda todas as magias de 2024, suplementos comerciais ou regras de 2014.",
+  "files": [
+    "magias.json",
+    "MAGIAS.md",
+    "README.md",
+    "LICENSE.txt"
+  ],
+  "sha256": {
+    "magias.json": "807580295a0c3b0734ab1ee4a2164650ba61c108e4a54618d367ab70e63dfadb",
+    "MAGIAS.md": "5babb887038f932c7ecd6506924d9ccde2125cfb559257493df9632b1fc38d81",
+    "README.md": "8d273e1aca2b0a6d3b52785d86d2eac9731661868428be8fc941e67484e3c50c",
+    "LICENSE.txt": "f28768d2c4a261451b093398c53848bc5e19822c3fb51768f94ab82da68e26ac"
+  }
+}

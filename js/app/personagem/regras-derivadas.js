@@ -188,6 +188,8 @@ function velocidadeBase() {
   if (c === "Guardião" && n >= 6) v += 3;
   if (c === "Monge" && n >= 2) v += n < 6 ? 3 : n < 10 ? 4.5 : n < 14 ? 6 : n < 18 ? 7.5 : 9;
   v += somaEfeito("vel");
+  const lin = opcaoEspecie("linhagem");
+  if (lin && lin.vel) v += lin.vel;
   return v;
 }
 function velocidadeAtual() {
@@ -286,10 +288,13 @@ function recursosAtivos() {
   const lista = [];
   const add = (r, origem) => {
     if (r.de && n < r.de) return;
+    if (r.se && !r.se(S)) return;
     lista.push({ id: r.id, n: r.n, max: r.max(n, m, pb), rec: r.rec, recCurto: r.recCurto ? r.recCurto(n) : false, nota: r.nota ? r.nota(n, m, pb) : "", origem });
   };
   (RG.RECURSOS[clsNome()] || []).forEach((r) => add(r, "Classe"));
   (RG.RECURSOS_ESPECIE[espNome()] || []).forEach((r) => add(r, "Espécie"));
+  if (S.sub && nivel() >= RG.PRIMEIRO_SUB) (RG.RECURSOS_SUB[S.sub] || []).forEach((r) => add(r, "Subclasse"));
+  magiasEspecie().filter((x) => x.gratis && x.spell && x.spell.lvl > 0).forEach((x) => add({ id: "esm_" + x.en, n: "Magia de espécie: " + x.spell.n, max: () => 1, rec: "L" }, "Espécie"));
   if (temTalento("Sortudo")) add({ id: "sortudo", n: "Pontos de Sorte", max: (a, b, p) => p, rec: "L" }, "Talento");
   if (S.sub === "Mestre de Batalha" && n >= 3) add({ id: "superioridade", n: "Dados de Superioridade", max: (a) => a < 7 ? 4 : a < 15 ? 5 : 6, rec: "C", nota: (a) => "d" + (a < 10 ? 8 : a < 18 ? 10 : 12) }, "Subclasse");
   if (clsNome() === "Guerreiro" && S.sub === "Campeão" && n >= 10) add({ id: "heroico", n: "Guerreiro Heroico", max: () => 1, rec: "L" }, "Subclasse");
@@ -355,6 +360,13 @@ function pendencias() {
   if (S.sub === "Campeão" && nivel() >= RG.CAMPEAO_ESTILO_EXTRA && !S.esc.estilo2) p.push({ t: "Escolha o estilo de luta adicional", m: "esc:estilo2" });
   if (S.cls !== null && S.bg !== null && BG[S.bg].f === "Versátil" && !S.esc.versatil) p.push({ t: "Escolha o talento de origem", m: "esc:versatil" });
   if (espNome() === "Humano" && !S.esc.versatil && !(S.bg !== null && BG[S.bg].f === "Versátil")) p.push({ t: "Escolha o talento Versátil", m: "esc:versatil" });
+  const e = espDados();
+  if (e && e.escolhas) e.escolhas.forEach((ch) => {
+    if (ch.de && nivel() < ch.de) return;
+    if (!S.esc[ch.id]) p.push({ t: "Escolha: " + ch.n, m: "esc:sp_" + ch.id });
+  });
+  const subTerra = subAtual();
+  if (subTerra && subTerra.terrenos && !S.esc.terreno) p.push({ t: "Escolha o terreno do Círculo da Terra", m: "esc:terreno" });
   const falta = (arr, q) => Math.max(0, q - (arr || []).length);
   if (falta(S.esc.maestria, qtdMaestria())) p.push({ t: "Maestria com armas: faltam " + falta(S.esc.maestria, qtdMaestria()), m: "esc:maestria" });
   if (falta(S.exp, qtdEspecialista())) p.push({ t: "Especialização: faltam " + falta(S.exp, qtdEspecialista()), m: "esp" });
@@ -379,9 +391,51 @@ function featuresAteNivel() {
   if (sub) sub.f.filter((x) => x.l <= n).forEach((x) => lista.push(Object.assign({ fonte: sub.n }, x)));
   return lista.sort((a, b) => a.l - b.l);
 }
+function opcaoEspecie(idEscolha) {
+  const e = espDados();
+  if (!e || !e.escolhas) return null;
+  const ch = e.escolhas.find((x) => x.id === idEscolha);
+  if (!ch) return null;
+  return ch.op.find((o) => o.n === S.esc[idEscolha]) || null;
+}
 function resistencias() {
   const e = espDados();
-  return e && e.res ? e.res.slice() : [];
+  const r = e && e.res ? e.res.slice() : [];
+  if (e && e.escolhas) e.escolhas.forEach((ch) => {
+    const o = ch.op.find((x) => x.n === S.esc[ch.id]);
+    if (o && o.res) o.res.forEach((x) => { if (r.indexOf(x) < 0) r.push(x); });
+  });
+  return r;
+}
+function spellPorEn(en) {
+  return window.SPELL_POR_EN ? window.SPELL_POR_EN(en) : null;
+}
+function atrMagEspecie() {
+  if (espNome() === "Aasimar") return "CAR";
+  return S.esc.atrmag || "CAR";
+}
+function magiasEspecie() {
+  const e = espDados();
+  if (!e) return [];
+  const lista = (e.magiasFixas || []).slice();
+  (e.escolhas || []).forEach((ch) => {
+    const o = ch.op.find((x) => x.n === S.esc[ch.id]);
+    if (o && o.magias) o.magias.forEach((m) => lista.push(m));
+  });
+  return lista.filter((m) => m.l <= nivel()).map((m) => ({ en: m.en, l: m.l, gratis: !!m.gratis, spell: spellPorEn(m.en) }));
+}
+function magiasSubclasse() {
+  const sub = subAtual();
+  if (!sub) return [];
+  const saida = [];
+  (sub.magias || []).forEach((g) => {
+    if (g.l <= nivel()) g.nomes.forEach((en) => saida.push({ en, spell: spellPorEn(en) }));
+  });
+  if (sub.terrenos && S.esc.terreno) {
+    const t = sub.terrenos[S.esc.terreno];
+    if (t) Object.keys(t).forEach((lv) => { if (+lv <= nivel()) t[lv].forEach((en) => saida.push({ en, spell: spellPorEn(en) })); });
+  }
+  return saida;
 }
 function idiomasFicha() {
   const l = ["Comum"].concat(S.lang);
@@ -413,5 +467,6 @@ window.Ficha = {
   iniciativa: iniciativaBonus,
   caExtra: caExtraTotal,
   conjCD: conjCD,
+  resistencias: resistencias,
   conjAtaque: conjAtaque
 };

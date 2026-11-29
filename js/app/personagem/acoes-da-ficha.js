@@ -327,13 +327,20 @@ function escolherSub(nome) {
   S.modal = null;
   render();
 }
+const CHAVES_ESPECIE = ["linhagem", "ancestral", "legado", "gigante", "revelacao", "atrmag", "versatil"];
 function limparEscolhasClasse() {
+  const mantidas = {};
+  CHAVES_ESPECIE.forEach((k) => { if (S.esc && S.esc[k] !== undefined) mantidas[k] = S.esc[k]; });
   S.sub = null;
   S.exp = [];
-  S.esc = {};
+  S.esc = mantidas;
   S.mag = { cant: [], prep: [], livro: [], iniciado: S.mag && S.mag.iniciado ? S.mag.iniciado : { cant: [], mag: "" } };
   S.usos = {};
   S.slotsUsados = [];
+}
+function limparEscolhasEspecie() {
+  CHAVES_ESPECIE.forEach((k) => { if (k !== "versatil") delete S.esc[k]; });
+  Object.keys(S.usos || {}).forEach((k) => { if (k.indexOf("esm_") === 0) delete S.usos[k]; });
 }
 function aplicarAsi(l) {
   const modo = (document.getElementById("asi-modo") || {}).value;
@@ -374,4 +381,28 @@ function aplicarTalentoAsi(l, indice) {
   }
   S.modal = null;
   render();
+}
+function alternarDetalhe(nome) {
+  S.detalhe = S.detalhe === nome ? "" : nome;
+  render();
+}
+function conjurarEspecie(en) {
+  const m = spellPorEn(en);
+  if (!m) return;
+  const atr = atrMagEspecie();
+  const cd = 8 + pbN() + mod(score(atr)), atq = pbN() + mod(score(atr));
+  if (m.lvl === 0) {
+    postarRolagem((S.name || "Personagem") + " conjura " + m.n, ["Truque de espécie — sem custo", "Ataque " + fmt(atq) + " · CD " + cd]);
+    return;
+  }
+  const entrada = magiasEspecie().find((x) => x.en === en);
+  if (entrada && entrada.gratis && usosGastos("esm_" + en) < 1) {
+    S.usos["esm_" + en] = 1;
+    if (m.concentracao) S.conc = m.n;
+    postarRolagem((S.name || "Personagem") + " conjura " + m.n, ["Uso gratuito da espécie", "Ataque " + fmt(atq) + " · CD " + cd]);
+    render();
+    return;
+  }
+  const i = window.SPELLS.indexOf(m);
+  if (conjAtivo()) conjurarMagia(i);
 }

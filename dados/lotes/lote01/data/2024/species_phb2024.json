@@ -1,0 +1,329 @@
+{
+  "edition": "2024",
+  "ruleset": "D&D 5e revisado (5.5e)",
+  "status": "9_species_mechanics_summarized_from_SRD; Aasimar summarized from 2024 PHB rules reference and marked paid",
+  "species": [
+    {
+      "name_en": "Dragonborn",
+      "name_pt": "Draconato",
+      "in_srd_5_2_1": true,
+      "size": [
+        "Medium"
+      ],
+      "speed_ft": 30,
+      "traits": [
+        {
+          "name": "Draconic Ancestry",
+          "summary_pt": "Escolha a ancestralidade que determina o tipo de dano e a resistência: ácido (preto/cobre), elétrico (azul/bronze), fogo (latão/ouro/vermelho), veneno (verde) ou frio (prata/branco)."
+        },
+        {
+          "name": "Breath Weapon",
+          "summary_pt": "Ao realizar a ação Atacar, pode substituir um ataque por sopro em cone de 4,5 m ou linha de 9 m por 1,5 m. Salvaguarda de Destreza; CD 8 + modificador de Constituição + bônus de proficiência. Dano inicial 1d10, aumentando para 2d10 no nível 5, 3d10 no 11 e 4d10 no 17. Usos por descanso longo iguais ao bônus de proficiência."
+        },
+        {
+          "name": "Damage Resistance",
+          "summary_pt": "Resistência ao tipo de dano escolhido para a ancestralidade dracônica."
+        },
+        {
+          "name": "Darkvision",
+          "summary_pt": "Visão no escuro a 18 m."
+        },
+        {
+          "name": "Draconic Flight",
+          "summary_pt": "A partir do nível 5, ação bônus para manifestar asas por até 10 minutos e obter deslocamento de voo igual ao deslocamento normal; 1 uso por descanso longo."
+        }
+      ]
+    },
+    {
+      "name_en": "Dwarf",
+      "name_pt": "Anão",
+      "in_srd_5_2_1": true,
+      "size": [
+        "Medium"
+      ],
+      "speed_ft": 30,
+      "traits": [
+        {
+          "name": "Darkvision",
+          "summary_pt": "Visão no escuro a 36 m."
+        },
+        {
+          "name": "Dwarven Resilience",
+          "summary_pt": "Resistência a dano de veneno e vantagem em salvaguardas para evitar ou encerrar a condição Envenenado."
+        },
+        {
+          "name": "Dwarven Toughness",
+          "summary_pt": "Pontos de vida máximos aumentam em 1 por nível de personagem."
+        },
+        {
+          "name": "Stonecunning",
+          "summary_pt": "Ação bônus para obter tremorsense de 18 m enquanto estiver em contato com uma superfície de pedra, por 10 minutos. Usos por descanso longo iguais ao bônus de proficiência."
+        }
+      ]
+    },
+    {
+      "name_en": "Elf",
+      "name_pt": "Elfo",
+      "in_srd_5_2_1": true,
+      "size": [
+        "Medium"
+      ],
+      "speed_ft": 30,
+      "traits": [
+        {
+          "name": "Darkvision",
+          "summary_pt": "Visão no escuro a 18 m."
+        },
+        {
+          "name": "Elven Lineage",
+          "summary_pt": "Escolha linhagem Drow, High Elf ou Wood Elf. A escolha concede um truque e magias adicionais nos níveis 3 e 5; as magias ficam sempre preparadas e podem ser conjuradas uma vez sem gastar espaço por descanso longo. Escolha Inteligência, Sabedoria ou Carisma como atributo de conjuração dessas magias."
+        },
+        {
+          "name": "Fey Ancestry",
+          "summary_pt": "Vantagem em salvaguardas para evitar ou encerrar a condição Enfeitiçado."
+        },
+        {
+          "name": "Keen Senses",
+          "summary_pt": "Proficiência em uma perícia entre Intuição, Percepção ou Sobrevivência."
+        },
+        {
+          "name": "Trance",
+          "summary_pt": "Não precisa dormir e não pode ser magicamente adormecido; pode concluir descanso longo em 4 horas de meditação."
+        }
+      ],
+      "options": {
+        "Elven Lineages": [
+          {
+            "name_en": "Drow",
+            "level_1": [
+              "Darkvision aumenta para 120 pés",
+              "Dancing Lights"
+            ],
+            "level_3": "Faerie Fire",
+            "level_5": "Darkness"
+          },
+          {
+            "name_en": "High Elf",
+            "level_1": [
+              "Prestidigitation; pode trocar por outro truque da lista de Mago ao concluir descanso longo"
+            ],
+            "level_3": "Detect Magic",
+            "level_5": "Misty Step"
+          },
+          {
+            "name_en": "Wood Elf",
+            "level_1": [
+              "Deslocamento aumenta para 35 pés",
+              "Druidcraft"
+            ],
+            "level_3": "Longstrider",
+            "level_5": "Pass without Trace"
+          }
+        ],
+        "casting_ability": "Intelligence, Wisdom or Charisma, chosen when selecting lineage",
+        "spell_use": "Spells learned at levels 3 and 5 remain always prepared; each can be cast once without a spell slot per Long Rest, or with an appropriate spell slot."
+      }
+    },
+    {
+      "name_en": "Gnome",
+      "name_pt": "Gnomo",
+      "in_srd_5_2_1": true,
+      "size": [
+        "Small"
+      ],
+      "speed_ft": 30,
+      "traits": [
+        {
+          "name": "Darkvision",
+          "summary_pt": "Visão no escuro a 18 m."
+        },
+        {
+          "name": "Gnomish Cunning",
+          "summary_pt": "Vantagem em salvaguardas de Inteligência, Sabedoria e Carisma."
+        },
+        {
+          "name": "Gnomish Lineage",
+          "summary_pt": "Forest: conhece Minor Illusion e Speak with Animals; pode conjurar Speak with Animals sem espaço um número de vezes igual ao bônus de proficiência por descanso longo. Rock: conhece Mending e Prestidigitation; pode construir em 10 minutos um pequeno mecanismo de brinquedo (CA 5, 1 PV) que reproduz um efeito de Prestidigitation ao ser ativado. Limite de três mecanismos ativos, duração de 8 horas."
+        }
+      ]
+    },
+    {
+      "name_en": "Goliath",
+      "name_pt": "Golias",
+      "in_srd_5_2_1": true,
+      "size": [
+        "Medium"
+      ],
+      "speed_ft": 35,
+      "traits": [
+        {
+          "name": "Giant Ancestry",
+          "summary_pt": "Escolha uma herança gigante: Cloud (teleporte como ação bônus até 9 m), Fire (adiciona 1d10 de fogo a um acerto), Frost (adiciona 1d6 de frio e reduz deslocamento do alvo em 3 m até o início do seu próximo turno), Hill (pode derrubar criatura Grande ou menor ao acertá-la), Stone (reação para reduzir dano recebido em 1d12 + Constituição) ou Storm (reação para causar 1d8 de trovão a criatura a até 18 m que o feriu). Usos da herança iguais ao bônus de proficiência por descanso longo."
+        },
+        {
+          "name": "Large Form",
+          "summary_pt": "A partir do nível 5, ação bônus para ficar Grande por 10 minutos; tem vantagem em testes de Força e deslocamento aumenta em 3 m. Um uso por descanso longo."
+        },
+        {
+          "name": "Powerful Build",
+          "summary_pt": "Vantagem em testes para encerrar Agarrado e conta como um tamanho maior para determinar capacidade de carga e peso que pode empurrar, arrastar ou erguer."
+        }
+      ]
+    },
+    {
+      "name_en": "Halfling",
+      "name_pt": "Pequenino",
+      "in_srd_5_2_1": true,
+      "size": [
+        "Small"
+      ],
+      "speed_ft": 30,
+      "traits": [
+        {
+          "name": "Brave",
+          "summary_pt": "Vantagem em salvaguardas para evitar ou encerrar Amedrontado."
+        },
+        {
+          "name": "Halfling Nimbleness",
+          "summary_pt": "Pode atravessar o espaço de criaturas de tamanho maior, mas não pode terminar o movimento nele."
+        },
+        {
+          "name": "Luck",
+          "summary_pt": "Quando obtém 1 em um D20 Test, pode jogar novamente o dado e deve usar o novo resultado."
+        },
+        {
+          "name": "Naturally Stealthy",
+          "summary_pt": "Pode usar a ação Esconder-se mesmo quando estiver obscurecido apenas por uma criatura pelo menos um tamanho maior."
+        }
+      ]
+    },
+    {
+      "name_en": "Human",
+      "name_pt": "Humano",
+      "in_srd_5_2_1": true,
+      "size": [
+        "Small",
+        "Medium"
+      ],
+      "speed_ft": 30,
+      "traits": [
+        {
+          "name": "Resourceful",
+          "summary_pt": "Recebe Inspiração Heroica ao concluir descanso longo."
+        },
+        {
+          "name": "Skillful",
+          "summary_pt": "Ganha proficiência em uma perícia à sua escolha."
+        },
+        {
+          "name": "Versatile",
+          "summary_pt": "Ganha um talento de Origem à sua escolha."
+        }
+      ]
+    },
+    {
+      "name_en": "Orc",
+      "name_pt": "Orc",
+      "in_srd_5_2_1": true,
+      "size": [
+        "Medium"
+      ],
+      "speed_ft": 30,
+      "traits": [
+        {
+          "name": "Adrenaline Rush",
+          "summary_pt": "Ação bônus para Correr e receber pontos de vida temporários iguais ao bônus de proficiência. Usos iguais ao bônus de proficiência, recuperados em descanso curto ou longo."
+        },
+        {
+          "name": "Darkvision",
+          "summary_pt": "Visão no escuro a 36 m."
+        },
+        {
+          "name": "Relentless Endurance",
+          "summary_pt": "Quando cair a 0 PV sem morrer instantaneamente, pode cair para 1 PV em vez disso; 1 uso por descanso longo."
+        }
+      ]
+    },
+    {
+      "name_en": "Tiefling",
+      "name_pt": "Tiefling",
+      "in_srd_5_2_1": true,
+      "size": [
+        "Small",
+        "Medium"
+      ],
+      "speed_ft": 30,
+      "traits": [
+        {
+          "name": "Darkvision",
+          "summary_pt": "Visão no escuro a 18 m."
+        },
+        {
+          "name": "Otherworldly Presence",
+          "summary_pt": "Conhece o truque Thaumaturgy."
+        },
+        {
+          "name": "Fiendish Legacy",
+          "summary_pt": "Escolha linhagem Abyssal, Chthonic ou Infernal e escolha Inteligência, Sabedoria ou Carisma como atributo de conjuração. Cada linhagem oferece resistência, um truque e magias adicionais nos níveis 3 e 5; cada magia de nível pode ser conjurada uma vez sem espaço por descanso longo."
+        },
+        {
+          "name": "Abyssal Legacy",
+          "summary_pt": "Resistência a veneno; Poison Spray; no nível 3 Ray of Sickness; no nível 5 Hold Person."
+        },
+        {
+          "name": "Chthonic Legacy",
+          "summary_pt": "Resistência a necrótico; Chill Touch; no nível 3 False Life; no nível 5 Ray of Enfeeblement."
+        },
+        {
+          "name": "Infernal Legacy",
+          "summary_pt": "Resistência a fogo; Fire Bolt; no nível 3 Hellish Rebuke; no nível 5 Darkness."
+        }
+      ]
+    },
+    {
+      "name_en": "Aasimar",
+      "name_pt": "Aasimar",
+      "in_srd_5_2_1": false,
+      "book_status": "PHB 2024 comercial; não consta no SRD 5.2.1",
+      "size": [
+        "Small",
+        "Medium"
+      ],
+      "speed_ft": 30,
+      "traits": [
+        {
+          "name": "Celestial Resistance",
+          "summary_pt": "Resistência a dano necrótico e radiante."
+        },
+        {
+          "name": "Darkvision",
+          "summary_pt": "Visão no escuro a 18 m."
+        },
+        {
+          "name": "Healing Hands",
+          "summary_pt": "Ação Mágica para tocar uma criatura e restaurar PV rolando um número de d4 igual ao bônus de proficiência; 1 uso por descanso longo."
+        },
+        {
+          "name": "Light Bearer",
+          "summary_pt": "Conhece o truque Light; Carisma é o atributo de conjuração."
+        },
+        {
+          "name": "Celestial Revelation",
+          "summary_pt": "A partir do nível 3, ação bônus para se transformar por 1 minuto; 1 uso por descanso longo. Durante a transformação, uma vez por turno ao causar dano com ataque ou magia, adiciona dano igual ao bônus de proficiência: radiante em Heavenly Wings ou Inner Radiance, necrótico em Necrotic Shroud."
+        },
+        {
+          "name": "Heavenly Wings",
+          "summary_pt": "Durante a transformação, recebe deslocamento de voo igual ao deslocamento."
+        },
+        {
+          "name": "Inner Radiance",
+          "summary_pt": "Emite luz plena num raio de 3 m e luz fraca por mais 3 m; ao fim de cada um de seus turnos, cada criatura a até 3 m sofre dano radiante igual ao bônus de proficiência."
+        },
+        {
+          "name": "Necrotic Shroud",
+          "summary_pt": "Criaturas não aliadas escolhidas a até 3 m fazem salvaguarda de Carisma (CD 8 + modificador de Carisma + bônus de proficiência) ou ficam Amedrontadas até o fim do próximo turno do Aasimar."
+        }
+      ]
+    }
+  ]
+}

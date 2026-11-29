@@ -14,6 +14,8 @@
       "js/dados/ficha-classes.js",
       "js/dados/ficha-talentos.js",
       "js/dados/magias.js",
+      "js/dados/lotes-gerados.js",
+      "js/dados/integra-lotes.js",
       "js/dados/itens.js",
       "js/dados/monstros.js"
     ] },

@@ -1,0 +1,772 @@
+{
+  "edition": "2024",
+  "ruleset": "D&D 5e revisado (5.5e)",
+  "total_subclasses": 48,
+  "status": "catalog_complete_for_2024_PHB; detailed_mechanics_only_for_SRD_subclasses_pending",
+  "subclasses": [
+    {
+      "class_en": "Barbarian",
+      "class_pt": "Bárbaro",
+      "name_en": "Path of the Berserker",
+      "name_pt": "Caminho do Furioso",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Barbarian",
+      "class_pt": "Bárbaro",
+      "name_en": "Path of the Wild Heart",
+      "name_pt": "Caminho do Coração Selvagem",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Barbarian",
+      "class_pt": "Bárbaro",
+      "name_en": "Path of the World Tree",
+      "name_pt": "Caminho da Árvore do Mundo",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Barbarian",
+      "class_pt": "Bárbaro",
+      "name_en": "Path of the Zealot",
+      "name_pt": "Caminho do Zelote",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Bard",
+      "class_pt": "Bardo",
+      "name_en": "College of Dance",
+      "name_pt": "Colégio da Dança",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Bard",
+      "class_pt": "Bardo",
+      "name_en": "College of Glamour",
+      "name_pt": "Colégio do Glamour",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Bard",
+      "class_pt": "Bardo",
+      "name_en": "College of Lore",
+      "name_pt": "Colégio do Conhecimento",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        14
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Bard",
+      "class_pt": "Bardo",
+      "name_en": "College of Valor",
+      "name_pt": "Colégio da Bravura",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Cleric",
+      "class_pt": "Clérigo",
+      "name_en": "Life Domain",
+      "name_pt": "Domínio da Vida",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        17
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Cleric",
+      "class_pt": "Clérigo",
+      "name_en": "Light Domain",
+      "name_pt": "Domínio da Luz",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        17
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Cleric",
+      "class_pt": "Clérigo",
+      "name_en": "Trickery Domain",
+      "name_pt": "Domínio da Trapaça",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        17
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Cleric",
+      "class_pt": "Clérigo",
+      "name_en": "War Domain",
+      "name_pt": "Domínio da Guerra",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        17
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Druid",
+      "class_pt": "Druida",
+      "name_en": "Circle of the Land",
+      "name_pt": "Círculo da Terra",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Druid",
+      "class_pt": "Druida",
+      "name_en": "Circle of the Moon",
+      "name_pt": "Círculo da Lua",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Druid",
+      "class_pt": "Druida",
+      "name_en": "Circle of the Sea",
+      "name_pt": "Círculo do Mar",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Druid",
+      "class_pt": "Druida",
+      "name_en": "Circle of the Stars",
+      "name_pt": "Círculo das Estrelas",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Fighter",
+      "class_pt": "Guerreiro",
+      "name_en": "Battle Master",
+      "name_pt": "Mestre de Batalha",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        10,
+        15,
+        18
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Fighter",
+      "class_pt": "Guerreiro",
+      "name_en": "Champion",
+      "name_pt": "Campeão",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        10,
+        15,
+        18
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Fighter",
+      "class_pt": "Guerreiro",
+      "name_en": "Eldritch Knight",
+      "name_pt": "Cavaleiro Arcano",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        10,
+        15,
+        18
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Fighter",
+      "class_pt": "Guerreiro",
+      "name_en": "Psi Warrior",
+      "name_pt": "Guerreiro Psiônico",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        10,
+        15,
+        18
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Monk",
+      "class_pt": "Monge",
+      "name_en": "Warrior of Mercy",
+      "name_pt": "Guerreiro da Misericórdia",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        11,
+        17
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Monk",
+      "class_pt": "Monge",
+      "name_en": "Warrior of Shadow",
+      "name_pt": "Guerreiro das Sombras",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        11,
+        17
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Monk",
+      "class_pt": "Monge",
+      "name_en": "Warrior of the Elements",
+      "name_pt": "Guerreiro dos Elementos",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        11,
+        17
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Monk",
+      "class_pt": "Monge",
+      "name_en": "Warrior of the Open Hand",
+      "name_pt": "Guerreiro da Mão Aberta",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        11,
+        17
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Paladin",
+      "class_pt": "Paladino",
+      "name_en": "Oath of Devotion",
+      "name_pt": "Juramento de Devoção",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        15,
+        20
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Paladin",
+      "class_pt": "Paladino",
+      "name_en": "Oath of Glory",
+      "name_pt": "Juramento da Glória",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        15,
+        20
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Paladin",
+      "class_pt": "Paladino",
+      "name_en": "Oath of the Ancients",
+      "name_pt": "Juramento dos Antigos",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        15,
+        20
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Paladin",
+      "class_pt": "Paladino",
+      "name_en": "Oath of Vengeance",
+      "name_pt": "Juramento de Vingança",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        15,
+        20
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Ranger",
+      "class_pt": "Patrulheiro",
+      "name_en": "Beast Master",
+      "name_pt": "Mestre das Bestas",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        11,
+        15
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Ranger",
+      "class_pt": "Patrulheiro",
+      "name_en": "Fey Wanderer",
+      "name_pt": "Errante Feérico",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        11,
+        15
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Ranger",
+      "class_pt": "Patrulheiro",
+      "name_en": "Gloom Stalker",
+      "name_pt": "Perseguidor Sombrio",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        11,
+        15
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Ranger",
+      "class_pt": "Patrulheiro",
+      "name_en": "Hunter",
+      "name_pt": "Caçador",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        7,
+        11,
+        15
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Rogue",
+      "class_pt": "Ladino",
+      "name_en": "Arcane Trickster",
+      "name_pt": "Trapaceiro Arcano",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        9,
+        13,
+        17
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Rogue",
+      "class_pt": "Ladino",
+      "name_en": "Assassin",
+      "name_pt": "Assassino",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        9,
+        13,
+        17
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Rogue",
+      "class_pt": "Ladino",
+      "name_en": "Soulknife",
+      "name_pt": "Lâmina Psíquica",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        9,
+        13,
+        17
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Rogue",
+      "class_pt": "Ladino",
+      "name_en": "Thief",
+      "name_pt": "Ladrão",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        9,
+        13,
+        17
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Sorcerer",
+      "class_pt": "Feiticeiro",
+      "name_en": "Aberrant Sorcery",
+      "name_pt": "Feitiçaria Aberrante",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        14,
+        18
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Sorcerer",
+      "class_pt": "Feiticeiro",
+      "name_en": "Clockwork Sorcery",
+      "name_pt": "Feitiçaria Mecânica",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        14,
+        18
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Sorcerer",
+      "class_pt": "Feiticeiro",
+      "name_en": "Draconic Sorcery",
+      "name_pt": "Feitiçaria Dracônica",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        14,
+        18
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Sorcerer",
+      "class_pt": "Feiticeiro",
+      "name_en": "Wild Magic Sorcery",
+      "name_pt": "Feitiçaria da Magia Selvagem",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        14,
+        18
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Warlock",
+      "class_pt": "Bruxo",
+      "name_en": "Archfey Patron",
+      "name_pt": "Patrono Arquifada",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Warlock",
+      "class_pt": "Bruxo",
+      "name_en": "Celestial Patron",
+      "name_pt": "Patrono Celestial",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Warlock",
+      "class_pt": "Bruxo",
+      "name_en": "Fiend Patron",
+      "name_pt": "Patrono Ínfero",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Warlock",
+      "class_pt": "Bruxo",
+      "name_en": "Great Old One Patron",
+      "name_pt": "Patrono do Grande Antigo",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Wizard",
+      "class_pt": "Mago",
+      "name_en": "Abjurer",
+      "name_pt": "Abjurador",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Wizard",
+      "class_pt": "Mago",
+      "name_en": "Diviner",
+      "name_pt": "Adivinho",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    },
+    {
+      "class_en": "Wizard",
+      "class_pt": "Mago",
+      "name_en": "Evoker",
+      "name_pt": "Evocador",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": true,
+      "mechanics_status": "summary_available_in_SRD_5_2_1",
+      "summary_pt": "Subclasse incluída no SRD 5.2.1; detalhamento próprio será ampliado em lote específico."
+    },
+    {
+      "class_en": "Wizard",
+      "class_pt": "Mago",
+      "name_en": "Illusionist",
+      "name_pt": "Ilusionista",
+      "subclass_selected_at_level": 3,
+      "subclass_feature_levels": [
+        3,
+        6,
+        10,
+        14
+      ],
+      "included_in_srd_5_2_1": false,
+      "mechanics_status": "paid_2024_PHB_mechanics_not_fully_transcribed",
+      "summary_pt": null
+    }
+  ]
+}

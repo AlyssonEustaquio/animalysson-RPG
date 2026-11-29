@@ -1,0 +1,82 @@
+{
+  "compatibility_rules_pt": [
+    "Não misture automaticamente a progressão 2014 com a progressão revisada 2024. Uma campanha deve declarar qual conjunto de regras está usando.",
+    "Quando uma opção de 2014 foi reimpressa no PHB 2024, use a versão 2024 quando estiver jogando com as regras revisadas.",
+    "Opções de 2014 que não receberam substituta no PHB 2024 podem continuar em uso, sujeitas à aprovação do Mestre e às regras de conversão."
+  ],
+  "explicit_2014_options_retained_when_not_reprinted_2024": [
+    {
+      "type": "Cleric Domain",
+      "name_en": "Knowledge Domain",
+      "name_pt": "Domínio do Conhecimento"
+    },
+    {
+      "type": "Cleric Domain",
+      "name_en": "Nature Domain",
+      "name_pt": "Domínio da Natureza"
+    },
+    {
+      "type": "Cleric Domain",
+      "name_en": "Tempest Domain",
+      "name_pt": "Domínio da Tempestade"
+    },
+    {
+      "type": "Wizard School",
+      "name_en": "Conjuration",
+      "name_pt": "Conjuração"
+    },
+    {
+      "type": "Wizard School",
+      "name_en": "Enchantment",
+      "name_pt": "Encantamento"
+    },
+    {
+      "type": "Wizard School",
+      "name_en": "Necromancy",
+      "name_pt": "Necromancia"
+    },
+    {
+      "type": "Wizard School",
+      "name_en": "Transmutation",
+      "name_pt": "Transmutação"
+    },
+    {
+      "type": "Species",
+      "name_en": "Half-Elf",
+      "name_pt": "Meio-Elfo"
+    },
+    {
+      "type": "Species",
+      "name_en": "Half-Orc",
+      "name_pt": "Meio-Orc"
+    },
+    {
+      "type": "Feat",
+      "name_en": "Dungeon Delver",
+      "name_pt": "Explorador de Masmorras"
+    },
+    {
+      "type": "Feat",
+      "name_en": "Linguist",
+      "name_pt": "Linguista"
+    },
+    {
+      "type": "Feat",
+      "name_en": "Martial Adept",
+      "name_pt": "Adepto Marcial"
+    }
+  ],
+  "other_content": {
+    "Artificer": {
+      "edition": "2014 supplement",
+      "status": "not part of 2024 PHB or SRD 5.2.1; detailed mechanics pending"
+    },
+    "Xanathars_Guide_to_Everything": {
+      "status": "2014 expansion; options must be checked against 2024 reprints"
+    },
+    "Tashas_Cauldron_of_Everything": {
+      "status": "2014 expansion; options must be checked against 2024 reprints"
+    }
+  },
+  "scope_note": "Este arquivo é uma orientação de compatibilidade, não uma conversão completa de todas as subclasses, talentos, magias e espécies de 2014."
+}

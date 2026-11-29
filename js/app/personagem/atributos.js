@@ -24,13 +24,9 @@ function set(k, v) {
   if (k === "method") S.std = {};
   if (k === "cls") {
     S.skills = [];
-    S.sub = null;
-    S.exp = [];
-    S.esc = {};
-    S.mag = { cant: [], prep: [], livro: [], iniciado: { cant: [], mag: "" } };
-    S.usos = {};
-    S.slotsUsados = [];
+    limparEscolhasClasse();
   }
+  if (k === "sp") limparEscolhasEspecie();
   if (k === "bg") {
     S.p2 = "";
     S.p1 = "";

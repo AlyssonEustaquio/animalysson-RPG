@@ -25,7 +25,7 @@ function modalSubc() {
   if (!d) return "<p>Escolha uma classe primeiro.</p>" + BTN_OK;
   let h = `<h2>Subclasse de ${clsNome()}</h2><div class="side" style="max-height:55vh">`;
   d.sub.forEach((s, i) => {
-    h += `<button class="item${S.sub === s.n ? " sel" : ""}" onclick="escolherSub(CF[clsNome()].sub[${i}].n)"><span><b>${escHtml(s.n)}</b><br><small>${s.f.map((f) => "Nv " + f.l + ": " + escHtml(f.n)).join(" · ")}</small></span></button>`;
+    h += `<button class="item${S.sub === s.n ? " sel" : ""}" onclick="escolherSub(CF[clsNome()].sub[${i}].n)"><span><b>${escHtml(s.n)}</b>${s.oficial ? " <small>(SRD 5.2)</small>" : ""}<br>${s.foco ? "<small>" + escHtml(s.foco) + "</small><br>" : ""}<small>${s.f.map((f) => "Nv " + f.l + ": " + escHtml(f.n)).join(" · ")}</small></span></button>`;
   });
   return h + "</div>" + BTN_OK;
 }
@@ -47,7 +47,21 @@ function modalAsi(l) {
   });
   return h + "</div>" + BTN_OK;
 }
+function modalEscEspecie(id) {
+  const e = espDados();
+  const ch = e && (e.escolhas || []).find((x) => x.id === id);
+  if (!ch) return "<p>Sem escolha.</p>" + BTN_OK;
+  return `<h2>${escHtml(ch.n)}</h2><div class="side" style="max-height:55vh">${ch.op.map((o) => `<button class="item${S.esc[id] === o.n ? " sel" : ""}" data-v="${escHtml(o.n)}" onclick="escolher('${id}',this.dataset.v)"><span><b>${escHtml(o.n)}</b>${o.d ? "<br><small>" + escHtml(o.d) + "</small>" : ""}</span></button>`).join("")}</div>${BTN_OK}`;
+}
+function modalEscTerreno() {
+  const sub = subAtual();
+  if (!sub || !sub.terrenos) return "<p>Sem escolha.</p>" + BTN_OK;
+  const nomes = { Arido: "Árido", Polar: "Polar", Temperado: "Temperado", Tropical: "Tropical" };
+  return `<h2>Terreno do Círculo da Terra</h2><p>Define as magias sempre preparadas. Pode ser trocado após um descanso longo.</p><div class="side">${Object.keys(sub.terrenos).map((t) => `<button class="item${S.esc.terreno === t ? " sel" : ""}" onclick="escolher('terreno','${t}')"><span><b>${nomes[t] || t}</b></span></button>`).join("")}</div>${BTN_OK}`;
+}
 function modalEsc(chave) {
+  if (chave.indexOf("sp_") === 0) return modalEscEspecie(chave.slice(3));
+  if (chave === "terreno") return modalEscTerreno();
   if (chave === "ordem") {
     const o = RG.ORDEM[clsNome()];
     if (!o) return "<p>Sem escolha.</p>" + BTN_OK;
@@ -143,7 +157,7 @@ function modalCast() {
   if (!m) return "<p>…</p>" + BTN_OK;
   const max = slotsMaximos();
   const botoes = max.map((q, i) => i + 1 >= m.lvl && q > 0 ? `<button class="btn alt" ${slotsRestantes(i) <= 0 ? "disabled" : ""} onclick="confirmarConjuracao(${i})">${i + 1}º círculo (${slotsRestantes(i)}/${q})</button>` : "").join("");
-  return `<h2>Conjurar ${escHtml(m.n)}</h2><p>${m.lvl}º círculo · ${m.escola} · ${m.tempo} · ${m.alcance}${m.concentracao ? " · concentração" : ""}</p><p>Escolha o espaço de magia:</p><div class="modal-actions">${botoes || "<span>Sem espaços disponíveis.</span>"}</div>`;
+  return `<h2>Conjurar ${escHtml(m.n)}</h2>${detalheMagiaHtml(m)}<p>Escolha o espaço de magia:</p><div class="modal-actions">${botoes || "<span>Sem espaços disponíveis.</span>"}</div>`;
 }
 function modalXp() {
   return `<h2>Experiência</h2><p>XP atual: <b>${S.xp}</b>${nivel() < 20 ? " · próximo nível: " + RG.XP[nivel()] : ""}</p><div class="row"><label>Quantidade<input id="in-xp" type="number" min="0" value="0"></label></div><div class="modal-actions"><button class="btn alt" onclick="definirXp()">Definir total</button><button class="btn" onclick="addXp()">Adicionar</button></div>`;

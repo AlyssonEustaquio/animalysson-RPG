@@ -1,0 +1,530 @@
+{
+  "metadata": {
+    "package": "Animalysson RPG — Lote 03: Magias A (Acid Arrow–Awaken)",
+    "batch": 3,
+    "dataset": "spells_srd_2024_alpha_a",
+    "ruleset": "D&D 5e revisado 2024 / SRD 5.2.1",
+    "edition_code": "5e-2024-srd-5.2.1",
+    "language": "pt-BR",
+    "record_type": "resumo_mecanico_parafraseado",
+    "spell_count": 21,
+    "included_range": "Todas as magias com nome iniciado por A no recorte A do SRD 5.2.1: Acid Arrow até Awaken",
+    "scope_note": "Lote parcial do catálogo de magias do SRD 5.2.1. Não representa ainda todas as magias de 2024, suplementos comerciais ou regras de 2014.",
+    "name_policy": "Nomes originais em inglês preservados como chave de referência; traduções pt-BR são rótulos de trabalho e não traduções oficiais confirmadas.",
+    "mechanics_policy": "Campos mecânicos resumidos em português, preservando nível, escola, listas de classe, tempo, alcance, componentes, duração, concentração, ritual, efeitos e aprimoramentos.",
+    "data_basis": "SRD 5.2.1 oficial; estrutura JSON de conferência SRD-521 usada como apoio para checagem de metadados.",
+    "license": "Conteúdo derivado do SRD 5.2.1 sob CC-BY-4.0; atribuição obrigatória em LICENSE.txt."
+  },
+  "magias": [
+    {
+      "id": "srd521-acid-arrow",
+      "nome": "Flecha Ácida",
+      "nome_original": "Acid Arrow",
+      "nivel": 2,
+      "tipo": "magia",
+      "escola": "Evocação",
+      "classes": [
+        "Mago"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "27 m (90 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Folha de ruibarbo em pó",
+      "duracao": "Instantânea",
+      "concentracao": false,
+      "ritual": false,
+      "mecanica": "Faça um ataque mágico à distância contra uma criatura no alcance. Em um acerto, causa 4d4 de dano de ácido e, ao final do próximo turno do alvo, mais 2d4 de dano de ácido. Em uma falha, o alvo ainda recebe ácido, mas sofre apenas metade do dano inicial; não sofre o dano posterior.",
+      "aprimoramento": "Para cada nível do espaço acima do 2º, aumente em 1d4 tanto o dano inicial quanto o dano posterior.",
+      "observacoes": "Incluída a partir da descrição do SRD 5.2.1; o nome não consta no conjunto JSON de conferência consultado, mas aparece na seção oficial Spell Descriptions do PDF."
+    },
+    {
+      "id": "srd521-acid-splash",
+      "nome": "Respingo Ácido",
+      "nome_original": "Acid Splash",
+      "nivel": 0,
+      "tipo": "truque",
+      "escola": "Evocação",
+      "classes": [
+        "Feiticeiro",
+        "Mago"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "18 m (60 pés)",
+      "componentes": [
+        "V",
+        "S"
+      ],
+      "componente_material": null,
+      "duracao": "Instantânea",
+      "concentracao": false,
+      "ritual": false,
+      "area_efeito": "Esfera de raio de 1,5 m (5 pés)",
+      "mecanica": "Escolha um ponto no alcance. Uma bolha ácida explode em uma esfera de raio de 1,5 m. Cada criatura na área faz um teste de resistência de Destreza; em falha, sofre 1d6 de dano de ácido.",
+      "escalonamento_truque": "O dano aumenta em 1d6 nos níveis de personagem 5 (2d6), 11 (3d6) e 17 (4d6).",
+      "aprimoramento": null
+    },
+    {
+      "id": "srd521-aid",
+      "nome": "Auxílio",
+      "nome_original": "Aid",
+      "nivel": 2,
+      "tipo": "magia",
+      "escola": "Abjuração",
+      "classes": [
+        "Bardo",
+        "Clérigo",
+        "Druida",
+        "Paladino",
+        "Patrulheiro"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "9 m (30 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Uma tira de pano branco",
+      "duracao": "8 horas",
+      "concentracao": false,
+      "ritual": false,
+      "mecanica": "Escolha até três criaturas no alcance. Durante a duração, o máximo de pontos de vida e os pontos de vida atuais de cada alvo aumentam em 5.",
+      "aprimoramento": "Para cada nível do espaço acima do 2º, os pontos de vida máximos e atuais de cada alvo aumentam em mais 5."
+    },
+    {
+      "id": "srd521-alarm",
+      "nome": "Alarme",
+      "nome_original": "Alarm",
+      "nivel": 1,
+      "tipo": "magia",
+      "escola": "Abjuração",
+      "classes": [
+        "Patrulheiro",
+        "Mago"
+      ],
+      "tempo_conjuracao": "1 minuto (ou Ritual)",
+      "alcance": "9 m (30 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Um pequeno sino e um fio de prata",
+      "duracao": "8 horas",
+      "concentracao": false,
+      "ritual": true,
+      "mecanica": "Proteja uma porta, janela ou área de até um Cubo de 6 m (20 pés). Até o fim da magia, você recebe um alerta sempre que uma criatura tocar ou entrar na área. Ao conjurar, escolha criaturas que não ativam o alarme e defina o alerta como audível ou mental. O alarme audível soa como um sino por 10 segundos e pode ser ouvido a até 18 m da área. O alerta mental chega se você estiver a até 1,6 km (1 milha) e desperta você caso esteja dormindo."
+    },
+    {
+      "id": "srd521-alter-self",
+      "nome": "Alterar a Própria Forma",
+      "nome_original": "Alter Self",
+      "nivel": 2,
+      "tipo": "magia",
+      "escola": "Transmutação",
+      "classes": [
+        "Feiticeiro",
+        "Mago"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "Pessoal",
+      "componentes": [
+        "V",
+        "S"
+      ],
+      "componente_material": null,
+      "duracao": "Concentração, até 1 hora",
+      "concentracao": true,
+      "ritual": false,
+      "mecanica": "Escolha uma das opções abaixo. Enquanto a magia durar, você pode usar uma Ação Mágica para trocar para outra opção. Adaptação Aquática: você respira debaixo d'água e recebe deslocamento de natação igual ao seu deslocamento. Mudar Aparência: altera seus traços e aparência, podendo parecer pertencer a outra espécie, mas sem alterar estatísticas, tamanho ou estrutura corporal básica. Armas Naturais: cria garras, presas, chifres ou cascos; seus Golpes Desarmados passam a causar 1d6 do tipo correspondente e usam seu modificador de atributo de conjuração nas jogadas de ataque e dano."
+    },
+    {
+      "id": "srd521-animal-friendship",
+      "nome": "Amizade Animal",
+      "nome_original": "Animal Friendship",
+      "nivel": 1,
+      "tipo": "magia",
+      "escola": "Encantamento",
+      "classes": [
+        "Bardo",
+        "Druida",
+        "Patrulheiro"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "9 m (30 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Uma pequena porção de comida",
+      "duracao": "24 horas",
+      "concentracao": false,
+      "ritual": false,
+      "mecanica": "Escolha uma Besta que você possa ver no alcance. Ela faz um teste de resistência de Sabedoria; se falhar, fica Enfeitiçada durante a duração. Se você ou um aliado causar dano à Besta, a magia termina.",
+      "aprimoramento": "Para cada nível do espaço acima do 1º, você pode escolher uma Besta adicional."
+    },
+    {
+      "id": "srd521-animal-messenger",
+      "nome": "Mensageiro Animal",
+      "nome_original": "Animal Messenger",
+      "nivel": 2,
+      "tipo": "magia",
+      "escola": "Encantamento",
+      "classes": [
+        "Bardo",
+        "Druida",
+        "Patrulheiro"
+      ],
+      "tempo_conjuracao": "Ação (ou Ritual)",
+      "alcance": "9 m (30 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Uma pequena porção de comida",
+      "duracao": "24 horas",
+      "concentracao": false,
+      "ritual": true,
+      "mecanica": "Escolha uma Besta Minúscula que possa ver no alcance. Ela faz um teste de resistência de Carisma; uma Besta cujo ND não seja 0 obtém sucesso automaticamente. Em caso de falha, ela tenta entregar uma mensagem de até 25 palavras a um destinatário descrito de forma geral, em um local que você já visitou. A Besta percorre cerca de 40 km por dia, ou 80 km se puder voar. Ao chegar, reproduz a mensagem para o destinatário descrito. Se não chegar antes do fim da duração, a mensagem se perde e a Besta retorna ao ponto de conjuração.",
+      "aprimoramento": "A duração aumenta em 48 horas para cada nível do espaço acima do 2º."
+    },
+    {
+      "id": "srd521-animal-shapes",
+      "nome": "Formas Animais",
+      "nome_original": "Animal Shapes",
+      "nivel": 8,
+      "tipo": "magia",
+      "escola": "Transmutação",
+      "classes": [
+        "Druida"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "9 m (30 pés)",
+      "componentes": [
+        "V",
+        "S"
+      ],
+      "componente_material": null,
+      "duracao": "24 horas",
+      "concentracao": false,
+      "ritual": false,
+      "mecanica": "Escolha qualquer número de criaturas voluntárias que você possa ver no alcance. Cada alvo se transforma em uma Besta Grande ou menor, de ND 4 ou inferior; você pode escolher uma forma diferente para cada um. Em turnos posteriores, pode usar uma Ação Mágica para mudar novamente as formas. A forma substitui as estatísticas do alvo, exceto tipo de criatura, PV, Dados de Vida, alinhamento, capacidade de comunicação e valores de Inteligência, Sabedoria e Carisma. O alvo não pode conjurar magias e suas ações ficam limitadas pela anatomia da forma. O equipamento se funde à forma. Cada alvo recebe PV temporários iguais aos PV da primeira forma escolhida; eles desaparecem quando a magia termina. O alvo pode encerrar a transformação usando uma Ação Bônus."
+    },
+    {
+      "id": "srd521-animate-dead",
+      "nome": "Animar Mortos",
+      "nome_original": "Animate Dead",
+      "nivel": 3,
+      "tipo": "magia",
+      "escola": "Necromancia",
+      "classes": [
+        "Clérigo",
+        "Mago"
+      ],
+      "tempo_conjuracao": "1 minuto",
+      "alcance": "3 m (10 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Uma gota de sangue, um pedaço de carne e uma pitada de pó de osso",
+      "duracao": "Instantânea; controle por 24 horas",
+      "concentracao": false,
+      "ritual": false,
+      "mecanica": "Escolha uma pilha de ossos ou um cadáver de Humanoide Pequeno ou Médio no alcance. Ossos se tornam um Esqueleto; um cadáver se torna um Zumbi. Com uma Ação Bônus, você comanda mentalmente qualquer criatura criada por esta magia que esteja a até 18 m de você; se controlar várias, pode emitir o mesmo comando para todas. Sem comando, a criatura usa Esquivar e só se move para evitar dano. O controle dura 24 horas.",
+      "aprimoramento": "Para cada nível do espaço acima do 3º, você anima ou reafirma o controle de duas criaturas Mortas-Vivas adicionais, cada uma proveniente de um cadáver ou pilha de ossos diferente. Reanimar antes de terminar o período de 24 horas mantém o controle de até quatro criaturas criadas por esta magia, em vez de criar novas."
+    },
+    {
+      "id": "srd521-animate-objects",
+      "nome": "Animar Objetos",
+      "nome_original": "Animate Objects",
+      "nivel": 5,
+      "tipo": "magia",
+      "escola": "Transmutação",
+      "classes": [
+        "Bardo",
+        "Feiticeiro",
+        "Mago"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "36 m (120 pés)",
+      "componentes": [
+        "V",
+        "S"
+      ],
+      "componente_material": null,
+      "duracao": "Concentração, até 1 minuto",
+      "concentracao": true,
+      "ritual": false,
+      "mecanica": "Escolha objetos não mágicos no alcance que não estejam sendo vestidos ou carregados, fixados a uma superfície ou sejam Imensos. O número máximo equivale ao seu modificador de atributo de conjuração; cada objeto Médio ou menor conta como 1, Grande como 2 e Enorme como 3. Cada objeto se torna um Constructo animado, aliado a você e ao grupo, que usa o bloco de estatísticas Animated Object. Ele age na mesma contagem de iniciativa que você, logo após seu turno. Com uma Ação Bônus, comande mentalmente qualquer um deles a até 150 m (500 pés); sem ordens, usa Esquivar e só se move para evitar dano. Ao chegar a 0 PV, retorna à forma de objeto e o dano excedente passa para essa forma.",
+      "aprimoramento": "Para cada nível do espaço acima do 5º, o dano de Pancada de cada objeto aumenta em 1d4 (Médio ou menor), 1d6 (Grande) ou 1d12 (Enorme)."
+    },
+    {
+      "id": "srd521-antilife-shell",
+      "nome": "Barreira Antivida",
+      "nome_original": "Antilife Shell",
+      "nivel": 5,
+      "tipo": "magia",
+      "escola": "Abjuração",
+      "classes": [
+        "Druida"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "Pessoal (emanação de 3 m / 10 pés)",
+      "componentes": [
+        "V",
+        "S"
+      ],
+      "componente_material": null,
+      "duracao": "Concentração, até 1 hora",
+      "concentracao": true,
+      "ritual": false,
+      "mecanica": "Uma aura emana de você em um raio de 3 m. Criaturas que não sejam Constructos ou Mortos-Vivos não conseguem atravessar a barreira nem estender partes do corpo através dela. Criaturas afetadas ainda podem fazer ataques à distância e conjurar magias através da barreira. Se você se mover de modo que uma criatura afetada seja forçada a atravessar a barreira, a magia termina."
+    },
+    {
+      "id": "srd521-antimagic-field",
+      "nome": "Campo Antimagia",
+      "nome_original": "Antimagic Field",
+      "nivel": 8,
+      "tipo": "magia",
+      "escola": "Abjuração",
+      "classes": [
+        "Clérigo",
+        "Mago"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "Pessoal (emanação de 3 m / 10 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Limalha de ferro",
+      "duracao": "Concentração, até 1 hora",
+      "concentracao": true,
+      "ritual": false,
+      "mecanica": "Uma aura antimagia emana de você em um raio de 3 m. Dentro dela, criaturas não podem conjurar magias, usar Ações Mágicas nem criar outros efeitos mágicos; tais efeitos também não podem ter como alvo ou afetar algo dentro da aura. Propriedades mágicas de itens ficam inativas. Áreas mágicas não se estendem para dentro dela, teleporte e viagem planar não funcionam através dela, e portais ficam temporariamente fechados. Magias em andamento são suprimidas enquanto estiverem na área, exceto efeitos de Artefatos ou de divindades; a duração continua correndo durante a supressão. Dissipar Magia não remove a aura, e dois Campos Antimagia não se anulam."
+    },
+    {
+      "id": "srd521-antipathy-sympathy",
+      "nome": "Antipatia/Simpatia",
+      "nome_original": "Antipathy/Sympathy",
+      "nivel": 8,
+      "tipo": "magia",
+      "escola": "Encantamento",
+      "classes": [
+        "Bardo",
+        "Druida",
+        "Mago"
+      ],
+      "tempo_conjuracao": "1 hora",
+      "alcance": "18 m (60 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Mistura de vinagre e mel",
+      "duracao": "10 dias",
+      "concentracao": false,
+      "ritual": false,
+      "mecanica": "Escolha Antipatia ou Simpatia e uma criatura ou objeto Enorme ou menor no alcance. Defina também um tipo de criatura. Uma criatura desse tipo que entre a até 36 m do alvo faz um teste de resistência de Sabedoria. Em falha, Antipatia a deixa Amedrontada e ela deve usar o deslocamento para se afastar pelo caminho mais seguro; Simpatia a deixa Enfeitiçada e ela deve se aproximar, sem poder se afastar voluntariamente quando estiver a até 1,5 m do alvo. Se o alvo causar dano à criatura Enfeitiçada, ela pode tentar novo teste para encerrar o efeito. Se a criatura terminar seu turno a mais de 36 m do alvo, também repete o teste; em sucesso, deixa de ser afetada. Uma criatura que passe no teste inicial fica imune a este efeito por 1 minuto."
+    },
+    {
+      "id": "srd521-arcane-eye",
+      "nome": "Olho Arcano",
+      "nome_original": "Arcane Eye",
+      "nivel": 4,
+      "tipo": "magia",
+      "escola": "Adivinhação",
+      "classes": [
+        "Mago"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "9 m (30 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Um pouco de pelo de morcego",
+      "duracao": "Concentração, até 1 hora",
+      "concentracao": true,
+      "ritual": false,
+      "mecanica": "Cria um olho invisível e invulnerável que flutua no alcance. Você recebe mentalmente as imagens vistas pelo olho, que enxerga em todas as direções e possui Visão no Escuro de 9 m. Como Ação Bônus, pode mover o olho até 9 m em qualquer direção. Barreiras sólidas impedem sua passagem, mas ele pode atravessar aberturas de pelo menos 2,5 cm."
+    },
+    {
+      "id": "srd521-arcane-lock",
+      "nome": "Tranca Arcana",
+      "nome_original": "Arcane Lock",
+      "nivel": 2,
+      "tipo": "magia",
+      "escola": "Abjuração",
+      "classes": [
+        "Mago"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "Toque",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Pó de ouro no valor de pelo menos 25 PO, consumido pela magia",
+      "duracao": "Até ser dissipada",
+      "concentracao": false,
+      "ritual": false,
+      "mecanica": "Toque uma porta, janela, portão, recipiente ou escotilha fechada para trancá-la magicamente. Meios não mágicos não conseguem destrancá-la. Você e as criaturas designadas durante a conjuração ainda podem abrir e fechar o objeto. Também pode definir uma senha que, pronunciada a até 1,5 m do objeto, o destranca por 1 minuto."
+    },
+    {
+      "id": "srd521-arcane-sword",
+      "nome": "Espada Arcana",
+      "nome_original": "Arcane Sword",
+      "nivel": 7,
+      "tipo": "magia",
+      "escola": "Evocação",
+      "classes": [
+        "Bardo",
+        "Mago"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "27 m (90 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Uma espada em miniatura no valor de pelo menos 250 PO",
+      "duracao": "Concentração, até 1 minuto",
+      "concentracao": true,
+      "ritual": false,
+      "mecanica": "Cria uma espada espectral flutuante em um espaço no alcance. Quando surge, você faz um ataque mágico corpo a corpo contra um alvo a até 1,5 m da espada. Em um acerto, causa dano de Energia igual a 4d12 + seu modificador de atributo de conjuração. Nos turnos seguintes, pode usar uma Ação Bônus para mover a espada até 9 m e repetir o ataque contra o mesmo alvo ou outro alvo."
+    },
+    {
+      "id": "srd521-arcanists-magic-aura",
+      "nome": "Aura Mágica do Arcanista",
+      "nome_original": "Arcanist's Magic Aura",
+      "nivel": 2,
+      "tipo": "magia",
+      "escola": "Ilusão",
+      "classes": [
+        "Mago"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "Toque",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Um pequeno quadrado de seda",
+      "duracao": "24 horas; permanente após 30 conjurações diárias consecutivas no mesmo alvo",
+      "concentracao": false,
+      "ritual": false,
+      "mecanica": "Toque uma criatura voluntária ou objeto que não esteja sendo vestido ou carregado. Em uma criatura, escolha Máscara: selecione um tipo de criatura diferente do tipo real dela; magias e efeitos mágicos passam a tratá-la como se fosse desse tipo. Em um objeto, escolha Aura Falsa: altere como magias que detectam auras o percebem, fazendo um objeto não mágico parecer mágico, um item mágico parecer não mágico ou fazendo sua aura parecer pertencer à escola de magia escolhida. Se conjurar a magia no mesmo alvo todos os dias por 30 dias, o efeito dura até ser dissipado."
+    },
+    {
+      "id": "srd521-astral-projection",
+      "nome": "Projeção Astral",
+      "nome_original": "Astral Projection",
+      "nivel": 9,
+      "tipo": "magia",
+      "escola": "Necromancia",
+      "classes": [
+        "Clérigo",
+        "Bruxo",
+        "Mago"
+      ],
+      "tempo_conjuracao": "1 hora",
+      "alcance": "3 m (10 pés)",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Para cada alvo: uma jacinto de pelo menos 1.000 PO e uma barra de prata de pelo menos 100 PO; ambos são consumidos",
+      "duracao": "Até ser dissipada",
+      "concentracao": false,
+      "ritual": false,
+      "mecanica": "Você e até oito criaturas voluntárias no alcance projetam seus corpos astrais no Plano Astral. Os corpos físicos ficam para trás em animação suspensa: têm a condição Inconsciente, não precisam de comida ou ar e não envelhecem. Cada forma astral reproduz quase todas as estatísticas e posses do corpo e possui um cordão prateado. Se o cordão for cortado por um efeito que diga fazê-lo, corpo e forma astral morrem. Ao deixar o Plano Astral, corpo e posses acompanham o cordão e o alvo retorna ao corpo no novo plano. Dano e efeitos aplicados à forma astral não afetam o corpo físico e vice-versa. Se qualquer um deles chegar a 0 PV, a magia termina para aquele alvo. Você pode encerrar a magia para todos usando uma Ação Mágica; alvos não mortos retornam aos corpos."
+    },
+    {
+      "id": "srd521-augury",
+      "nome": "Augúrio",
+      "nome_original": "Augury",
+      "nivel": 2,
+      "tipo": "magia",
+      "escola": "Adivinhação",
+      "classes": [
+        "Clérigo",
+        "Druida",
+        "Mago"
+      ],
+      "tempo_conjuracao": "1 minuto (ou Ritual)",
+      "alcance": "Pessoal",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Varetas, ossos, cartas ou outros objetos divinatórios especialmente marcados, no valor de pelo menos 25 PO",
+      "duracao": "Instantânea",
+      "concentracao": false,
+      "ritual": true,
+      "mecanica": "Você recebe um presságio de uma entidade extraplanar sobre os resultados de uma ação que pretende realizar nos próximos 30 minutos. O Mestre escolhe um dos resultados: Bom (Weal), Ruim (Woe), Bom e Ruim, ou Indiferente. A magia não considera circunstâncias que possam alterar o resultado, como outras magias. Se conjurá-la mais de uma vez antes de terminar um Descanso Longo, cada conjuração após a primeira acrescenta cumulativamente 25% de chance de não receber resposta."
+    },
+    {
+      "id": "srd521-aura-of-life",
+      "nome": "Aura de Vida",
+      "nome_original": "Aura of Life",
+      "nivel": 4,
+      "tipo": "magia",
+      "escola": "Abjuração",
+      "classes": [
+        "Clérigo",
+        "Paladino"
+      ],
+      "tempo_conjuracao": "Ação",
+      "alcance": "Pessoal (emanação de 9 m / 30 pés)",
+      "componentes": [
+        "V"
+      ],
+      "componente_material": null,
+      "duracao": "Concentração, até 10 minutos",
+      "concentracao": true,
+      "ritual": false,
+      "mecanica": "Uma aura emana de você em um raio de 9 m. Enquanto estiverem na aura, você e seus aliados têm Resistência a dano necrótico e seus máximos de pontos de vida não podem ser reduzidos. Se um aliado com 0 PV começar o turno dentro da aura, recupera 1 PV."
+    },
+    {
+      "id": "srd521-awaken",
+      "nome": "Despertar",
+      "nome_original": "Awaken",
+      "nivel": 5,
+      "tipo": "magia",
+      "escola": "Transmutação",
+      "classes": [
+        "Bardo",
+        "Druida"
+      ],
+      "tempo_conjuracao": "8 horas",
+      "alcance": "Toque",
+      "componentes": [
+        "V",
+        "S",
+        "M"
+      ],
+      "componente_material": "Uma ágata no valor de pelo menos 1.000 PO, consumida pela magia",
+      "duracao": "Instantânea",
+      "concentracao": false,
+      "ritual": false,
+      "mecanica": "O alvo deve ser uma Besta ou Planta com Inteligência 3 ou menos, ou uma planta natural que não seja criatura. O alvo passa a ter Inteligência 10 e consegue falar um idioma que você conheça. Se for uma planta natural, torna-se uma criatura do tipo Planta, ganha capacidade de mover seus membros, raízes e trepadeiras e recebe sentidos semelhantes aos humanos; o Mestre escolhe estatísticas adequadas, como as de um Arbusto Desperto ou Árvore Desperta. O alvo fica Enfeitiçado por você por 30 dias ou até que você ou seus aliados causem dano a ele. Quando essa condição termina, a criatura desperta escolhe sua atitude em relação a você."
+    }
+  ]
+}

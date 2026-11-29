@@ -1,0 +1,735 @@
+{
+  "metadata": {
+    "package": "Animalysson RPG — Compêndio D&D 5e",
+    "batch": 2,
+    "dataset": "subclasses_srd_2024",
+    "ruleset": "D&D 5e revisado (2024), compatível com SRD 5.2.1",
+    "edition_code": "5e-2024-srd-5.2.1",
+    "language": "pt-BR",
+    "record_type": "resumo_mecanico_parafraseado",
+    "included_subclasses": 12,
+    "scope_note": "Este lote reúne as 12 subclasses disponibilizadas no SRD 5.2.1. Não representa todas as subclasses oficiais publicadas em livros comerciais.",
+    "mechanics_policy": "Descrições mecânicas reescritas em português; nomes de magias mantidos para identificação.",
+    "license": "CC-BY-4.0 para o conteúdo derivado do SRD 5.2.1, sujeito à atribuição incluída em LICENSE.txt.",
+    "spell_name_policy": "Nomes das magias permanecem em inglês para correspondência inequívoca com identificadores do compêndio; textos mecânicos estão em pt-BR."
+  },
+  "subclasses": [
+    {
+      "id": "barbaro_caminho_berserker_2024",
+      "nome": "Caminho do Berserker",
+      "nome_original": "Path of the Berserker",
+      "classe": "Bárbaro",
+      "classe_original": "Barbarian",
+      "nivel_subclasse": 3,
+      "foco": "Dano corpo a corpo, resistência mental e intimidação.",
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Frenesi",
+          "acao": "passiva",
+          "recurso": "Fúria ativa e Ataque Descuidado",
+          "recuperacao": "enquanto as condições forem atendidas",
+          "mecanica": "Quando usa Ataque Descuidado durante a Fúria, o primeiro alvo atingido no turno por um ataque baseado em Força sofre dano adicional. Role uma quantidade de d6 igual ao bônus de dano da Fúria; o tipo de dano é o mesmo do ataque."
+        },
+        {
+          "nivel": 6,
+          "nome": "Fúria Implacável",
+          "acao": "passiva",
+          "recurso": "Fúria",
+          "recuperacao": "durante cada Fúria",
+          "mecanica": "Enquanto a Fúria estiver ativa, você é imune às condições Enfeitiçado e Amedrontado. Se já estiver sob uma dessas condições ao entrar em Fúria, ela termina em você."
+        },
+        {
+          "nivel": 10,
+          "nome": "Retaliação",
+          "acao": "reação",
+          "gatilho": "Você sofre dano de uma criatura a até 1,5 m",
+          "mecanica": "Faça imediatamente um ataque corpo a corpo contra a criatura que causou o dano, usando uma arma ou um Golpe Desarmado."
+        },
+        {
+          "nivel": 14,
+          "nome": "Presença Intimidante",
+          "acao": "ação bônus",
+          "alcance": "emanação de 9 m",
+          "resistencia": "Sabedoria; CD 8 + modificador de Força + bônus de proficiência",
+          "duracao": "1 minuto",
+          "mecanica": "Escolha criaturas na área. Quem falhar no teste fica Amedrontado. Ao final de cada turno da criatura, ela repete o teste, encerrando o efeito em caso de sucesso.",
+          "recarga": "descanso longo; pode gastar um uso de Fúria para recuperar o uso"
+        }
+      ]
+    },
+    {
+      "id": "bardo_colegio_saber_2024",
+      "nome": "Colégio do Saber",
+      "nome_original": "College of Lore",
+      "classe": "Bardo",
+      "classe_original": "Bard",
+      "nivel_subclasse": 3,
+      "foco": "Versatilidade em perícias, interferência em rolagens e aprendizado mágico ampliado.",
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Proficiências Adicionais",
+          "acao": "passiva",
+          "mecanica": "Escolha três perícias; você recebe proficiência nelas."
+        },
+        {
+          "nivel": 3,
+          "nome": "Palavras Cortantes",
+          "acao": "reação",
+          "gatilho": "Criatura visível a até 18 m obtém sucesso em um teste de atributo ou jogada de ataque, ou rola dano",
+          "recurso": "1 uso de Inspiração de Bardo",
+          "mecanica": "Role o dado de Inspiração de Bardo e subtraia o resultado da rolagem da criatura. Isso reduz o dano ou pode transformar o sucesso em falha."
+        },
+        {
+          "nivel": 6,
+          "nome": "Descobertas Mágicas",
+          "acao": "passiva",
+          "mecanica": "Aprenda duas magias à escolha das listas de Clérigo, Druida e/ou Mago. Cada uma deve ser um truque ou uma magia de nível para a qual você possua espaços. Elas ficam sempre preparadas e uma delas pode ser substituída ao ganhar um nível de Bardo, respeitando os mesmos requisitos."
+        },
+        {
+          "nivel": 14,
+          "nome": "Perícia Inigualável",
+          "acao": "sem ação adicional; aplicada à rolagem",
+          "recurso": "1 uso de Inspiração de Bardo",
+          "mecanica": "Quando falhar em um teste de atributo ou jogada de ataque, pode gastar Inspiração de Bardo e somar o dado ao d20. Se ainda falhar, o uso não é consumido."
+        }
+      ]
+    },
+    {
+      "id": "clerigo_dominio_vida_2024",
+      "nome": "Domínio da Vida",
+      "nome_original": "Life Domain",
+      "classe": "Clérigo",
+      "classe_original": "Cleric",
+      "nivel_subclasse": 3,
+      "foco": "Cura direta, recuperação em grupo e sustentação.",
+      "magias_dominio": [
+        {
+          "nivel_clerigo": 3,
+          "magias": [
+            "Aid",
+            "Bless",
+            "Cure Wounds",
+            "Lesser Restoration"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_clerigo": 5,
+          "magias": [
+            "Mass Healing Word",
+            "Revivify"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_clerigo": 7,
+          "magias": [
+            "Aura of Life",
+            "Death Ward"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_clerigo": 9,
+          "magias": [
+            "Greater Restoration",
+            "Mass Cure Wounds"
+          ],
+          "idioma_nomes": "en"
+        }
+      ],
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Discípulo da Vida",
+          "acao": "passiva",
+          "gatilho": "Magia sua com espaço restaura PV",
+          "mecanica": "O alvo recupera PV adicionais no turno em que a magia é lançada: 2 + nível do espaço gasto."
+        },
+        {
+          "nivel": 3,
+          "nome": "Preservar a Vida",
+          "acao": "ação Mágica",
+          "recurso": "1 uso de Canalizar Divindade",
+          "alcance": "criaturas Ensanguentadas a até 9 m",
+          "mecanica": "Distribua entre as criaturas escolhidas uma reserva de cura igual a cinco vezes seu nível de Clérigo. Nenhuma criatura pode ser elevada acima de metade do próprio máximo de PV."
+        },
+        {
+          "nivel": 6,
+          "nome": "Curandeiro Abençoado",
+          "acao": "passiva",
+          "gatilho": "Magia com espaço cura uma ou mais criaturas além de você",
+          "mecanica": "Logo após lançar a magia, você recupera PV iguais a 2 + nível do espaço gasto."
+        },
+        {
+          "nivel": 17,
+          "nome": "Cura Suprema",
+          "acao": "passiva",
+          "mecanica": "Ao curar com magia ou Canalizar Divindade usando um ou mais dados, trate cada dado como se tivesse rolado seu valor máximo."
+        }
+      ]
+    },
+    {
+      "id": "druida_circulo_terra_2024",
+      "nome": "Círculo da Terra",
+      "nome_original": "Circle of the Land",
+      "classe": "Druida",
+      "classe_original": "Druid",
+      "nivel_subclasse": 3,
+      "foco": "Magia ambiental adaptável, recuperação de espaços e proteção natural.",
+      "magias_circulo": {
+        "regra": "Ao terminar um Descanso Longo, escolha um terreno. Você mantém preparadas as magias listadas para seu nível de Druida e níveis inferiores do mesmo terreno.",
+        "terrenos": {
+          "Arido": {
+            "3": [
+              "Blur",
+              "Burning Hands",
+              "Fire Bolt"
+            ],
+            "5": [
+              "Fireball"
+            ],
+            "7": [
+              "Blight"
+            ],
+            "9": [
+              "Wall of Stone"
+            ]
+          },
+          "Polar": {
+            "3": [
+              "Fog Cloud",
+              "Hold Person",
+              "Ray of Frost"
+            ],
+            "5": [
+              "Sleet Storm"
+            ],
+            "7": [
+              "Ice Storm"
+            ],
+            "9": [
+              "Cone of Cold"
+            ]
+          },
+          "Temperado": {
+            "3": [
+              "Misty Step",
+              "Shocking Grasp",
+              "Sleep"
+            ],
+            "5": [
+              "Lightning Bolt"
+            ],
+            "7": [
+              "Freedom of Movement"
+            ],
+            "9": [
+              "Tree Stride"
+            ]
+          },
+          "Tropical": {
+            "3": [
+              "Acid Splash",
+              "Ray of Sickness",
+              "Web"
+            ],
+            "5": [
+              "Stinking Cloud"
+            ],
+            "7": [
+              "Polymorph"
+            ],
+            "9": [
+              "Insect Plague"
+            ]
+          }
+        },
+        "idioma_nomes": "en"
+      },
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Ajuda da Terra",
+          "acao": "ação Mágica",
+          "recurso": "1 uso de Forma Selvagem",
+          "alcance": "ponto a até 18 m; esfera de raio 3 m",
+          "resistencia": "Constituição contra CD de magia do Druida",
+          "mecanica": "Criaturas escolhidas na área sofrem 2d6 de dano Necrótico em falha ou metade em sucesso. Uma criatura escolhida na área recupera 2d6 PV. O dano e a cura passam a 3d6 no nível 10 de Druida e 4d6 no nível 14."
+        },
+        {
+          "nivel": 6,
+          "nome": "Recuperação Natural",
+          "acao": "passiva",
+          "recarga": "descanso longo",
+          "mecanica": "Uma vez, lance sem gastar espaço uma magia de nível 1 ou superior preparada por Magias do Círculo. Além disso, ao terminar um Descanso Curto, recupere espaços cujo nível combinado não ultrapasse metade do seu nível de Druida, arredondada para cima; nenhum espaço recuperado pode ser de nível 6 ou superior. A recuperação de espaços só pode ocorrer uma vez por Descanso Longo."
+        },
+        {
+          "nivel": 10,
+          "nome": "Proteção da Natureza",
+          "acao": "passiva",
+          "mecanica": "Você é imune à condição Envenenado e recebe resistência a um tipo de dano conforme o terreno escolhido: árido—fogo; polar—frio; temperado—raio; tropical—veneno."
+        },
+        {
+          "nivel": 14,
+          "nome": "Santuário da Natureza",
+          "acao": "ação Mágica",
+          "recurso": "1 uso de Forma Selvagem",
+          "alcance": "cubo de 4,5 m no solo a até 36 m",
+          "duracao": "1 minuto",
+          "mecanica": "Árvores e vinhas espectrais concedem Meia Cobertura a você e aliados na área. Seus aliados também recebem a resistência atual de Proteção da Natureza. Como ação bônus, mova o cubo até 18 m para outro ponto no solo dentro do alcance original."
+        }
+      ]
+    },
+    {
+      "id": "guerreiro_campeao_2024",
+      "nome": "Campeão",
+      "nome_original": "Champion",
+      "classe": "Guerreiro",
+      "classe_original": "Fighter",
+      "nivel_subclasse": 3,
+      "foco": "Acertos críticos, atletismo, estilos de luta e resiliência.",
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Crítico Aprimorado",
+          "acao": "passiva",
+          "mecanica": "Ataques com armas e Golpes Desarmados conseguem acerto crítico com 19 ou 20 no d20."
+        },
+        {
+          "nivel": 3,
+          "nome": "Atleta Extraordinário",
+          "acao": "passiva",
+          "mecanica": "Você tem vantagem em Iniciativa e testes de Atletismo (Força). Após conseguir um acerto crítico, pode mover-se até metade do deslocamento sem provocar Ataques de Oportunidade."
+        },
+        {
+          "nivel": 7,
+          "nome": "Estilo de Luta Adicional",
+          "acao": "passiva",
+          "mecanica": "Escolha um talento de Estilo de Luta adicional para o qual se qualifique."
+        },
+        {
+          "nivel": 10,
+          "nome": "Guerreiro Heroico",
+          "acao": "passiva",
+          "mecanica": "Durante um combate, se começar seu turno sem Inspiração Heroica, recebe Inspiração Heroica."
+        },
+        {
+          "nivel": 15,
+          "nome": "Crítico Superior",
+          "acao": "passiva",
+          "mecanica": "Ataques com armas e Golpes Desarmados conseguem acerto crítico com 18, 19 ou 20 no d20."
+        },
+        {
+          "nivel": 18,
+          "nome": "Sobrevivente",
+          "acao": "passiva",
+          "mecanica": "Você tem vantagem em testes contra a morte; um resultado 18–20 concede o benefício de um 20. No início de cada turno, se estiver Ensanguentado e tiver ao menos 1 PV, recupera 5 + modificador de Constituição PV."
+        }
+      ]
+    },
+    {
+      "id": "monge_mao_aberta_2024",
+      "nome": "Guerreiro da Mão Aberta",
+      "nome_original": "Warrior of the Open Hand",
+      "classe": "Monge",
+      "classe_original": "Monk",
+      "nivel_subclasse": 3,
+      "foco": "Controle com golpes desarmados e técnicas de energia interna.",
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Técnica da Mão Aberta",
+          "acao": "passiva; aplicada ao acertar",
+          "gatilho": "Acerto de ataque concedido por Rajada de Golpes",
+          "mecanica": "Escolha um efeito: Desconcertar (o alvo não pode fazer Ataques de Oportunidade até o início do próximo turno); Empurrar (teste de Força ou é movido até 4,5 m para longe); Derrubar (teste de Destreza ou fica Caído)."
+        },
+        {
+          "nivel": 6,
+          "nome": "Integridade Corporal",
+          "acao": "ação bônus",
+          "mecanica": "Role o dado de Artes Marciais e some o modificador de Sabedoria para recuperar PV (mínimo 1). Usos por Descanso Longo iguais ao modificador de Sabedoria, mínimo 1."
+        },
+        {
+          "nivel": 11,
+          "nome": "Passo Veloz",
+          "acao": "passiva",
+          "mecanica": "Quando usar uma ação bônus que não seja Passo do Vento, pode usar Passo do Vento imediatamente depois."
+        },
+        {
+          "nivel": 17,
+          "nome": "Palma Vibrante",
+          "acao": "ao acertar Golpe Desarmado; encerramento por ação ou substituindo um ataque",
+          "recurso": "4 pontos de Foco",
+          "duracao": "até um número de dias igual ao nível de Monge",
+          "resistencia": "Constituição contra CD de resistência de suas técnicas",
+          "mecanica": "Implante vibrações imperceptíveis no alvo; só uma criatura pode estar afetada por vez. Para encerrá-las, você e o alvo precisam estar no mesmo plano. O alvo sofre 10d12 de dano de Energia em falha ou metade em sucesso. Você também pode encerrar o efeito inofensivamente, sem ação."
+        }
+      ]
+    },
+    {
+      "id": "paladino_juramento_devocao_2024",
+      "nome": "Juramento da Devoção",
+      "nome_original": "Oath of Devotion",
+      "classe": "Paladino",
+      "classe_original": "Paladin",
+      "nivel_subclasse": 3,
+      "foco": "Arma sagrada, proteção contra encantamento e aura radiante.",
+      "magias_juramento": [
+        {
+          "nivel_paladino": 3,
+          "magias": [
+            "Protection from Evil and Good",
+            "Shield of Faith"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_paladino": 5,
+          "magias": [
+            "Aid",
+            "Zone of Truth"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_paladino": 9,
+          "magias": [
+            "Beacon of Hope",
+            "Dispel Magic"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_paladino": 13,
+          "magias": [
+            "Freedom of Movement",
+            "Guardian of Faith"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_paladino": 17,
+          "magias": [
+            "Commune",
+            "Flame Strike"
+          ],
+          "idioma_nomes": "en"
+        }
+      ],
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Arma Sagrada",
+          "acao": "quando realiza a ação Atacar",
+          "recurso": "1 uso de Canalizar Divindade",
+          "duracao": "10 minutos ou até encerrar/trocar o efeito",
+          "mecanica": "Imbua uma arma corpo a corpo que esteja segurando. Some seu modificador de Carisma às jogadas de ataque com ela (mínimo +1); ao acertar, escolha o dano normal ou Radiante. A arma emite Luz Plena em 6 m e Penumbra por mais 6 m. O efeito termina se você deixar de carregar a arma."
+        },
+        {
+          "nivel": 7,
+          "nome": "Aura da Devoção",
+          "acao": "passiva",
+          "mecanica": "Você e aliados na sua Aura de Proteção são imunes à condição Enfeitiçado. Um aliado já enfeitiçado deixa de sofrer o efeito enquanto permanecer na aura."
+        },
+        {
+          "nivel": 15,
+          "nome": "Golpe Protetor",
+          "acao": "passiva",
+          "gatilho": "Você conjura Golpe Divino",
+          "mecanica": "Até o início do seu próximo turno, você e seus aliados na Aura de Proteção recebem Meia Cobertura."
+        },
+        {
+          "nivel": 20,
+          "nome": "Nimbo Sagrado",
+          "acao": "ação bônus",
+          "duracao": "10 minutos",
+          "recarga": "descanso longo; pode restaurar com espaço de magia de nível 5",
+          "mecanica": "Sua aura recebe três benefícios: vantagem em testes de resistência provocados por ínferos ou mortos-vivos; inimigos que iniciem o turno nela sofrem dano Radiante igual ao modificador de Carisma + bônus de proficiência; a área fica iluminada por Luz Plena que é luz solar."
+        }
+      ]
+    },
+    {
+      "id": "patrulheiro_cacador_2024",
+      "nome": "Caçador",
+      "nome_original": "Hunter",
+      "classe": "Patrulheiro",
+      "classe_original": "Ranger",
+      "nivel_subclasse": 3,
+      "foco": "Perseguição de presas, dano condicional e defesa contra inimigos.",
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Conhecimento do Caçador",
+          "acao": "passiva",
+          "gatilho": "Alvo marcado por Marca do Caçador",
+          "mecanica": "Você identifica se o alvo possui imunidades, resistências ou vulnerabilidades e conhece quais são."
+        },
+        {
+          "nivel": 3,
+          "nome": "Presa do Caçador",
+          "acao": "passiva",
+          "escolha": "Colosso ou Quebra-Horda",
+          "recuperacao": "pode trocar a opção ao terminar Descanso Curto ou Longo",
+          "mecanica": "Colosso: uma vez por turno, quando acerta com arma uma criatura que não esteja com PV máximos, causa 1d8 de dano adicional. Quebra-Horda: uma vez por turno ao atacar uma criatura com arma, pode fazer outro ataque com a mesma arma contra criatura diferente a até 1,5 m do primeiro alvo, dentro do alcance e ainda não atacada neste turno."
+        },
+        {
+          "nivel": 7,
+          "nome": "Táticas Defensivas",
+          "acao": "passiva",
+          "escolha": "Escapar da Horda ou Defesa Multiataque",
+          "recuperacao": "pode trocar a opção ao terminar Descanso Curto ou Longo",
+          "mecanica": "Escapar da Horda: Ataques de Oportunidade contra você têm Desvantagem. Defesa Multiataque: depois que uma criatura acerta você com uma jogada de ataque, ela tem Desvantagem em todas as outras jogadas de ataque contra você neste turno."
+        },
+        {
+          "nivel": 11,
+          "nome": "Presa Superior do Caçador",
+          "acao": "passiva",
+          "mecanica": "Uma vez por turno, ao causar dano a uma criatura marcada por Marca do Caçador, você pode aplicar o dano adicional dessa magia também a outra criatura visível a até 9 m do primeiro alvo."
+        },
+        {
+          "nivel": 15,
+          "nome": "Defesa Superior do Caçador",
+          "acao": "reação",
+          "gatilho": "Você sofre dano",
+          "mecanica": "Receba Resistência ao dano recebido e a qualquer outro dano do mesmo tipo até o final do turno atual."
+        }
+      ]
+    },
+    {
+      "id": "ladino_ladrao_2024",
+      "nome": "Ladrão",
+      "nome_original": "Thief",
+      "classe": "Ladino",
+      "classe_original": "Rogue",
+      "nivel_subclasse": 3,
+      "foco": "Mobilidade de exploração, uso rápido de objetos e itens mágicos.",
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Mãos Rápidas",
+          "acao": "ação bônus",
+          "mecanica": "Faça um teste de Destreza (Prestidigitação) para abrir fechaduras/desarmar armadilhas com Ferramentas de Ladrão ou furtar um bolso; alternativamente, realize a ação Utilizar ou a ação Mágica para ativar item mágico que exija essa ação."
+        },
+        {
+          "nivel": 3,
+          "nome": "Trabalho em Altura",
+          "acao": "passiva",
+          "mecanica": "Você recebe deslocamento de escalada igual ao seu deslocamento e calcula distância de salto usando Destreza em vez de Força."
+        },
+        {
+          "nivel": 9,
+          "nome": "Furtividade Suprema",
+          "acao": "passiva; opção de Golpe Astuto",
+          "custo": "1d6 do dano de Ataque Furtivo",
+          "mecanica": "Ao usar a opção Ataque Furtivo de Golpe Astuto, se estiver Invisível devido à ação Esconder-se, você não perde essa condição ao fim do turno caso termine atrás de Cobertura de Três-Quartos ou Cobertura Total."
+        },
+        {
+          "nivel": 13,
+          "nome": "Uso de Item Mágico",
+          "acao": "passiva",
+          "mecanica": "Pode sintonizar até quatro itens mágicos. Ao ativar propriedade que gaste cargas, role 1d6; com 6, não gasta as cargas. Pode usar qualquer Pergaminho de Magia com Inteligência como atributo de conjuração: truques e magias de nível 1 funcionam automaticamente; para magias de nível superior, teste Inteligência (Arcanismo) CD 10 + nível da magia; falha destrói o pergaminho."
+        },
+        {
+          "nivel": 17,
+          "nome": "Reflexos do Ladrão",
+          "acao": "passiva",
+          "mecanica": "Na primeira rodada de cada combate, você realiza dois turnos: o primeiro na sua Iniciativa normal e o segundo na sua Iniciativa menos 10."
+        }
+      ]
+    },
+    {
+      "id": "feiticeiro_magia_draconica_2024",
+      "nome": "Feitiçaria Dracônica",
+      "nome_original": "Draconic Sorcery",
+      "classe": "Feiticeiro",
+      "classe_original": "Sorcerer",
+      "nivel_subclasse": 3,
+      "foco": "Resistência física, afinidade elemental, voo e magia de dragões.",
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Resiliência Dracônica",
+          "acao": "passiva",
+          "mecanica": "Seu máximo de PV aumenta em 3; aumenta mais 1 a cada nível posterior de Feiticeiro. Sem armadura, sua CA base é 10 + modificador de Destreza + modificador de Carisma."
+        },
+        {
+          "nivel": 6,
+          "nome": "Afinidade Elemental",
+          "acao": "passiva",
+          "escolha": "Ácido, Frio, Fogo, Elétrico ou Veneno",
+          "mecanica": "Você ganha resistência ao tipo escolhido. Quando conjura magia que cause esse tipo de dano, soma seu modificador de Carisma a uma rolagem de dano da magia."
+        },
+        {
+          "nivel": 14,
+          "nome": "Asas de Dragão",
+          "acao": "ação bônus",
+          "duracao": "1 hora",
+          "mecanica": "Manifeste asas e receba deslocamento de voo de 18 m. Uso recuperado em Descanso Longo; também pode restaurá-lo gastando 3 Pontos de Feitiçaria."
+        },
+        {
+          "nivel": 18,
+          "nome": "Companheiro Dracônico",
+          "acao": "passiva",
+          "recarga": "uma conjuração gratuita por Descanso Longo",
+          "mecanica": "Você pode conjurar Invocar Dragão sem componente Material e uma vez sem gastar espaço. Ao iniciar a conjuração, pode dispensar a Concentração; nessa modalidade, a duração é de 1 minuto."
+        }
+      ],
+      "magias_draconicas": [
+        {
+          "nivel_feiticeiro": 3,
+          "magias": [
+            "Alter Self",
+            "Chromatic Orb",
+            "Command",
+            "Dragon's Breath"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_feiticeiro": 5,
+          "magias": [
+            "Fear",
+            "Fly"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_feiticeiro": 7,
+          "magias": [
+            "Arcane Eye",
+            "Charm Monster"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_feiticeiro": 9,
+          "magias": [
+            "Legend Lore",
+            "Summon Dragon"
+          ],
+          "idioma_nomes": "en"
+        }
+      ]
+    },
+    {
+      "id": "bruxo_patrono_fiend_2024",
+      "nome": "Patrono Ínfero",
+      "nome_original": "Fiend Patron",
+      "classe": "Bruxo",
+      "classe_original": "Warlock",
+      "nivel_subclasse": 3,
+      "foco": "Sobrevivência por abates, sorte sobrenatural, resistência adaptável e banimento punitivo.",
+      "magias_patrono": [
+        {
+          "nivel_bruxo": 3,
+          "magias": [
+            "Burning Hands",
+            "Command",
+            "Scorching Ray",
+            "Suggestion"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_bruxo": 5,
+          "magias": [
+            "Fireball",
+            "Stinking Cloud"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_bruxo": 7,
+          "magias": [
+            "Fire Shield",
+            "Wall of Fire"
+          ],
+          "idioma_nomes": "en"
+        },
+        {
+          "nivel_bruxo": 9,
+          "magias": [
+            "Geas",
+            "Insect Plague"
+          ],
+          "idioma_nomes": "en"
+        }
+      ],
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Bênção do Sombrio",
+          "acao": "passiva",
+          "gatilho": "Inimigo é reduzido a 0 PV por você ou por outra criatura a até 3 m de você",
+          "mecanica": "Você recebe PV temporários iguais ao modificador de Carisma + nível de Bruxo (mínimo 1)."
+        },
+        {
+          "nivel": 6,
+          "nome": "Sorte do Próprio Sombrio",
+          "acao": "sem ação; aplicada após ver a rolagem",
+          "mecanica": "Ao fazer teste de atributo ou resistência, some 1d10 ao resultado. Usos por Descanso Longo iguais ao modificador de Carisma (mínimo 1); no máximo uma vez por rolagem."
+        },
+        {
+          "nivel": 10,
+          "nome": "Resiliência Ínfera",
+          "acao": "passiva; escolha após descanso",
+          "recuperacao": "a escolha pode ser refeita após Descanso Curto ou Longo",
+          "mecanica": "Escolha um tipo de dano que não seja Energia. Você recebe resistência a esse tipo até escolher outro por esta característica."
+        },
+        {
+          "nivel": 14,
+          "nome": "Arremessar pelo Inferno",
+          "acao": "passiva; aplicada ao acertar ataque",
+          "resistencia": "Carisma contra CD de magia do Bruxo",
+          "mecanica": "Uma vez por turno, ao acertar uma criatura com jogada de ataque, pode forçá-la a testar resistência. Em falha, ela desaparece, sofre 8d10 de dano Psíquico se não for Ínfero e fica Incapacitada até o final do seu próximo turno; então retorna ao espaço anterior ou ao mais próximo desocupado.",
+          "recarga": "descanso longo; pode restaurar o uso gastando um espaço de Magia de Pacto, sem ação"
+        }
+      ]
+    },
+    {
+      "id": "mago_evocador_2024",
+      "nome": "Evocador",
+      "nome_original": "Evoker",
+      "classe": "Mago",
+      "classe_original": "Wizard",
+      "nivel_subclasse": 3,
+      "foco": "Dano de evocação, proteção de aliados em áreas e maximização de magia.",
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Erudito em Evocação",
+          "acao": "passiva",
+          "mecanica": "Adicione gratuitamente ao grimório duas magias de Mago da escola de Evocação, cada uma de nível máximo 2. Sempre que passar a ter acesso a um novo nível de espaços de magia nesta classe, também adicione gratuitamente uma magia de Mago de Evocação de um nível para o qual possua espaços."
+        },
+        {
+          "nivel": 3,
+          "nome": "Truque Potente",
+          "acao": "passiva",
+          "mecanica": "Quando um alvo evita o efeito de um truque ofensivo seu por uma jogada de ataque que erra ou por sucesso no teste de resistência, ainda sofre metade do dano do truque, se houver, mas não sofre efeitos adicionais."
+        },
+        {
+          "nivel": 6,
+          "nome": "Moldar Magias",
+          "acao": "passiva",
+          "gatilho": "Conjura magia de Evocação que afeta outras criaturas visíveis",
+          "mecanica": "Escolha até 1 + nível da magia criaturas afetadas. Elas têm sucesso automático nos testes de resistência contra a magia e não sofrem dano se normalmente sofreriam metade em um sucesso."
+        },
+        {
+          "nivel": 10,
+          "nome": "Evocação Potencializada",
+          "acao": "passiva",
+          "mecanica": "Ao conjurar magia de Mago da escola de Evocação, some seu modificador de Inteligência a uma rolagem de dano da magia."
+        },
+        {
+          "nivel": 14,
+          "nome": "Sobrecarga",
+          "acao": "passiva; aplicada ao conjurar",
+          "mecanica": "Ao conjurar magia que cause dano usando espaço de nível 1 a 5, você pode causar o dano máximo possível em vez de rolar. A primeira utilização antes de Descanso Longo não causa efeito adverso. Cada uso adicional antes do descanso causa dano Necrótico a você: 2d12 por nível do espaço na segunda utilização, aumentando em 1d12 por nível do espaço a cada uso subsequente. Esse dano ignora resistência e imunidade."
+        }
+      ]
+    }
+  ]
+}

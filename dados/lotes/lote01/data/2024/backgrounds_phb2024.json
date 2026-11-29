@@ -1,0 +1,173 @@
+{
+  "edition": "2024",
+  "total_phb_backgrounds": 16,
+  "index": [
+    {
+      "name_en": "Acolyte",
+      "name_pt": "Acólito",
+      "in_srd_5_2_1": true,
+      "mechanics_status": "detailed_in_SRD"
+    },
+    {
+      "name_en": "Artisan",
+      "name_pt": "Artesão",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Charlatan",
+      "name_pt": "Charlatão",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Criminal",
+      "name_pt": "Criminoso",
+      "in_srd_5_2_1": true,
+      "mechanics_status": "detailed_in_SRD"
+    },
+    {
+      "name_en": "Entertainer",
+      "name_pt": "Artista",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Farmer",
+      "name_pt": "Fazendeiro",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Guard",
+      "name_pt": "Guarda",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Guide",
+      "name_pt": "Guia",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Hermit",
+      "name_pt": "Eremita",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Merchant",
+      "name_pt": "Mercador",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Noble",
+      "name_pt": "Nobre",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Sage",
+      "name_pt": "Sábio",
+      "in_srd_5_2_1": true,
+      "mechanics_status": "detailed_in_SRD"
+    },
+    {
+      "name_en": "Sailor",
+      "name_pt": "Marinheiro",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Scribe",
+      "name_pt": "Escriba",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    },
+    {
+      "name_en": "Soldier",
+      "name_pt": "Soldado",
+      "in_srd_5_2_1": true,
+      "mechanics_status": "detailed_in_SRD"
+    },
+    {
+      "name_en": "Wayfarer",
+      "name_pt": "Viajante",
+      "in_srd_5_2_1": false,
+      "mechanics_status": "commercial_PHB_mechanics_pending"
+    }
+  ],
+  "detailed_srd_backgrounds": [
+    {
+      "name_en": "Acolyte",
+      "name_pt": "Acólito",
+      "in_srd_5_2_1": true,
+      "ability_scores": [
+        "Intelligence",
+        "Wisdom",
+        "Charisma"
+      ],
+      "origin_feat": "Magic Initiate (Cleric)",
+      "skills": [
+        "Insight",
+        "Religion"
+      ],
+      "tool": "Calligrapher's Supplies",
+      "equipment_choice": "Pacote de equipamento ou 50 GP"
+    },
+    {
+      "name_en": "Criminal",
+      "name_pt": "Criminoso",
+      "in_srd_5_2_1": true,
+      "ability_scores": [
+        "Dexterity",
+        "Constitution",
+        "Intelligence"
+      ],
+      "origin_feat": "Alert",
+      "skills": [
+        "Sleight of Hand",
+        "Stealth"
+      ],
+      "tool": "Thieves' Tools",
+      "equipment_choice": "Pacote de equipamento ou 50 GP"
+    },
+    {
+      "name_en": "Sage",
+      "name_pt": "Sábio",
+      "in_srd_5_2_1": true,
+      "ability_scores": [
+        "Constitution",
+        "Intelligence",
+        "Wisdom"
+      ],
+      "origin_feat": "Magic Initiate (Wizard)",
+      "skills": [
+        "Arcana",
+        "History"
+      ],
+      "tool": "Calligrapher's Supplies",
+      "equipment_choice": "Pacote de equipamento ou 50 GP"
+    },
+    {
+      "name_en": "Soldier",
+      "name_pt": "Soldado",
+      "in_srd_5_2_1": true,
+      "ability_scores": [
+        "Strength",
+        "Dexterity",
+        "Constitution"
+      ],
+      "origin_feat": "Savage Attacker",
+      "skills": [
+        "Athletics",
+        "Intimidation"
+      ],
+      "tool": "Um tipo de Gaming Set à escolha",
+      "equipment_choice": "Pacote de equipamento ou 50 GP"
+    }
+  ],
+  "general_rule_pt": "O antecedente define três atributos possíveis (aumente um em 2 e outro em 1, ou os três em 1, sem superar 20), um talento de Origem, duas perícias, uma ferramenta e uma escolha de equipamento ou 50 PO."
+}
