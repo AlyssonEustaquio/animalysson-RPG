@@ -25,7 +25,7 @@ function modalSubc() {
   if (!d) return "<p>Escolha uma classe primeiro.</p>" + BTN_OK;
   let h = `<h2>Subclasse de ${clsNome()}</h2><div class="side" style="max-height:55vh">`;
   d.sub.forEach((s, i) => {
-    h += `<button class="item${S.sub === s.n ? " sel" : ""}" onclick="escolherSub(CF[clsNome()].sub[${i}].n)"><span><b>${escHtml(s.n)}</b>${s.oficial ? " <small>(SRD 5.2)</small>" : ""}<br>${s.foco ? "<small>" + escHtml(s.foco) + "</small><br>" : ""}<small>${s.f.map((f) => "Nv " + f.l + ": " + escHtml(f.n)).join(" · ")}</small></span></button>`;
+    h += `<button class="item${S.sub === s.n ? " sel" : ""}" onclick="escolherSub(CF[clsNome()].sub[${i}].n)"><span><b>${escHtml(s.n)}</b><br>${s.foco ? "<small>" + escHtml(s.foco) + "</small><br>" : ""}<small>${s.f.map((f) => "Nv " + f.l + ": " + escHtml(f.n)).join(" · ")}</small></span></button>`;
   });
   return h + "</div>" + BTN_OK;
 }
@@ -119,7 +119,7 @@ function modalMag(arg) {
   const lista = listaMagiasModal(arg).filter((m) => !filtro || norm(m.n).indexOf(filtro) >= 0 || norm(m.en).indexOf(filtro) >= 0);
   const cheio = atuais.length >= limite;
   const itens = lista.map((m) => opcaoLista(caminho, m.n, m.n, (m.lvl ? m.lvl + "º · " : "") + m.escola + (m.concentracao ? " · conc." : ""), atuais.indexOf(m.n) >= 0, limite, cheio)).join("");
-  return `<h2>${titulo}</h2><p>Selecionados: ${atuais.length}/${limite}. Catálogo: magias do SRD.</p><input class="busca-magia" placeholder="Buscar magia" value="${escHtml(S.filtroMagia || "")}" oninput="S.filtroMagia=this.value;buscarMagia()"><div class="sk sk-lista" id="lista-magias">${itens}</div>${BTN_OK}`;
+  return `<h2>${titulo}</h2><p>Selecionados: ${atuais.length}/${limite}. </p><input class="busca-magia" placeholder="Buscar magia" value="${escHtml(S.filtroMagia || "")}" oninput="S.filtroMagia=this.value;buscarMagia()"><div class="sk sk-lista" id="lista-magias">${itens}</div>${BTN_OK}`;
 }
 function buscarMagia() {
   const pos = document.querySelector(".busca-magia");

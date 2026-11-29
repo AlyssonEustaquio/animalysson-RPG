@@ -155,12 +155,12 @@ function morteHtml() {
   return `<div class="morte"><span>Sucessos</span><span class="bolhas">${caixas("s")}</span><span>Falhas</span><span class="bolhas">${caixas("f")}</span><button class="btn alt" onclick="rolarMorte()" ${pvAtual() > 0 || S.morto ? "disabled" : ""}>Rolar</button></div>`;
 }
 function detalheMagiaHtml(m) {
-  if (!m.detalhado) return `<div class="detalhe-magia"><p>${escHtml(m.tempo)} · ${escHtml(m.alcance)}${m.concentracao ? " · concentração" : ""}</p><p><small>Descrição completa ainda não importada para esta magia.</small></p></div>`;
+  if (!m.detalhado) return `<div class="detalhe-magia"><p>${escHtml(m.tempo)} · ${escHtml(m.alcance)}${m.concentracao ? " · concentração" : ""}</p></div>`;
   return `<div class="detalhe-magia"><p>${escHtml(m.tempo)} · ${escHtml(m.alcance)} · Componentes: ${escHtml(m.comp)}${m.mat ? " (" + escHtml(m.mat) + ")" : ""} · Duração: ${escHtml(m.dur)}${m.concentracao ? " · concentração" : ""}${m.ritual ? " · ritual" : ""}</p><p>${escHtml(m.desc)}</p>${m.aprim ? "<p><b>Com espaço de círculo maior:</b> " + escHtml(m.aprim) + "</p>" : ""}</div>`;
 }
 function linhaMagia(m, botoes) {
   const aberto = S.detalhe === m.n;
-  return `<div class="magia-bloco"><div class="magia-linha"><div><b>${escHtml(m.n)}</b> <small>${m.lvl ? m.lvl + "º · " : ""}${escHtml(m.escola)} · ${escHtml(m.tempo)} · ${escHtml(m.alcance)}${m.concentracao ? " · conc." : ""}${m.ritual ? " · ritual" : ""}${m.detalhado ? " · SRD 5.2" : ""}</small></div><span><button class="btn alt" onclick="alternarDetalhe(this.dataset.v)" data-v="${escHtml(m.n)}">${aberto ? "Fechar" : "Detalhes"}</button>${botoes}</span></div>${aberto ? detalheMagiaHtml(m) : ""}</div>`;
+  return `<div class="magia-bloco"><div class="magia-linha"><div><b>${escHtml(m.n)}</b> <small>${m.lvl ? m.lvl + "º · " : ""}${escHtml(m.escola)} · ${escHtml(m.tempo)} · ${escHtml(m.alcance)}${m.concentracao ? " · conc." : ""}${m.ritual ? " · ritual" : ""}</small></div><span><button class="btn alt" onclick="alternarDetalhe(this.dataset.v)" data-v="${escHtml(m.n)}">${aberto ? "Fechar" : "Detalhes"}</button>${botoes}</span></div>${aberto ? detalheMagiaHtml(m) : ""}</div>`;
 }
 function secaoMagiasExtras() {
   const esp = magiasEspecie(), sub = magiasSubclasse();
@@ -198,7 +198,6 @@ function abaMagias() {
   h += `<div class="box"><span class="lbl">Truques</span>${cant.map((m) => linhaMagia(m, `<button class="btn alt" onclick="conjurarMagia(${idx(m.n)})">Conjurar</button>`)).join("") || "<p>Nenhum truque escolhido.</p>"}<button class="btn alt" onclick="openModal('mag:0')">Escolher truques</button></div>`;
   h += `<div class="box"><span class="lbl">Magias preparadas</span>${prep.sort((a, b) => a.lvl - b.lvl).map((m) => linhaMagia(m, `<button class="btn alt" onclick="conjurarMagia(${idx(m.n)})">Conjurar</button>${m.ritual && d.ritual ? `<button class="btn alt" onclick="conjurarGratis(${idx(m.n)})">Ritual</button>` : ""}`)).join("") || "<p>Nenhuma magia preparada.</p>"}<button class="btn alt" onclick="openModal('mag:prep')">Escolher magias preparadas</button>${d.grimorio ? `<button class="btn alt" onclick="openModal('mag:livro')">Grimório (${S.mag.livro.length}/${qtdGrimorio()})</button>` : ""}</div>`;
   h += secaoMagiasExtras();
-  h += '<div class="box"><small>Magias com a etiqueta SRD 5.2 têm descrição completa. As demais usam o catálogo do SRD 5.1 e vão ganhando descrição conforme os lotes forem importados.</small></div>';
   return h;
 }
 function abaCaracteristicas() {
@@ -238,7 +237,7 @@ function campoPerfil(chave, rotulo, linhas) {
   return `<label class="campo-perfil"><span class="lbl">${rotulo}</span><textarea rows="${linhas}" oninput="salvarCampoPerfil('${chave}',this.value)">${escHtml(S.perfil[chave] || "")}</textarea></label>`;
 }
 function abaPerfil() {
-  return `<div class="box perfil">${campoPerfil("aparencia", "Aparência", 3)}${campoPerfil("tracos", "Traços de personalidade", 3)}${campoPerfil("ideais", "Ideais", 2)}${campoPerfil("vinculos", "Vínculos", 2)}${campoPerfil("defeitos", "Defeitos", 2)}${campoPerfil("historia", "História", 5)}${campoPerfil("notas", "Notas", 5)}<button class="btn alt" onclick="reiniciarFicha()">Apagar ficha</button><details class="creditos"><summary>Créditos e licença do conteúdo</summary><p>${escHtml(window.LICENCA_SRD || "")}</p></details></div>`;
+  return `<div class="box perfil">${campoPerfil("aparencia", "Aparência", 3)}${campoPerfil("tracos", "Traços de personalidade", 3)}${campoPerfil("ideais", "Ideais", 2)}${campoPerfil("vinculos", "Vínculos", 2)}${campoPerfil("defeitos", "Defeitos", 2)}${campoPerfil("historia", "História", 5)}${campoPerfil("notas", "Notas", 5)}<button class="btn alt" onclick="reiniciarFicha()">Apagar ficha</button></div>`;
 }
 function renderCharacterPage() {
   const dado = '<div class="ficha-acoes"><button class="sortear-dado" onclick="rand()" title="Sortear personagem" aria-label="Sortear personagem">🎲</button></div>';

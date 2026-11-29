@@ -787,11 +787,3 @@
   color:var(--mute);
 }
 
-.creditos {
-  margin-top:8px;
-}
-
-.creditos p {
-  white-space:pre-wrap;
-  color:var(--mute);
-}

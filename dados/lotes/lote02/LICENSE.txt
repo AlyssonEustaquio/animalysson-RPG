@@ -1,0 +1,11 @@
+LICENÇA E ATRIBUIÇÃO
+
+Este pacote contém material adaptado do System Reference Document 5.2.1 (SRD 5.2.1), de Wizards of the Coast LLC. O SRD 5.2.1 é disponibilizado sob Creative Commons Attribution 4.0 International (CC-BY-4.0).
+
+Atribuição exigida pelo detentor dos direitos:
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Alterações realizadas: tradução de termos explicativos para pt-BR, paráfrase dos efeitos mecânicos, estruturação em JSON e Markdown e organização dos campos para importação.
+
+A atribuição acima é uma exigência da licença, não uma bibliografia por ficha. O restante do conteúdo deste pacote é apresentado sem citações bibliográficas individuais, conforme solicitado.

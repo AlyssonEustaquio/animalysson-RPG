@@ -13,7 +13,7 @@ def ler(caminho):
 
 
 def principal():
-    lotes = {"classes": [], "especies": [], "antecedentes": [], "subclasses": [], "magias": [], "licenca": ""}
+    lotes = {"classes": [], "especies": [], "antecedentes": [], "subclasses": [], "magias": []}
     ids = {"subclasses": set(), "magias": set()}
     arquivos = []
     for pasta, _, nomes in os.walk(PASTA):
@@ -37,9 +37,6 @@ def principal():
                 if m["id"] not in ids["magias"]:
                     ids["magias"].add(m["id"])
                     lotes["magias"].append(m)
-        elif nome == "LICENSE.txt" and not lotes["licenca"]:
-            with open(caminho, encoding="utf-8") as f:
-                lotes["licenca"] = f.read().strip()
     with open(SAIDA, "w", encoding="utf-8") as f:
         f.write("window.LOTES = " + json.dumps(lotes, ensure_ascii=False, separators=(",", ":")) + ";\n")
     print("classes", len(lotes["classes"]), "| especies", len(lotes["especies"]), "| subclasses", len(lotes["subclasses"]), "| magias", len(lotes["magias"]))

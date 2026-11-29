@@ -204,5 +204,4 @@
     return indice;
   }, {});
   window.SPELL_POR_EN = (en) => porEn[norm(en)] || null;
-  window.LICENCA_SRD = L.licenca;
 })();
