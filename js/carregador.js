@@ -10,6 +10,9 @@
       "js/dados/especies.js",
       "js/dados/classes.js",
       "js/dados/antecedentes.js",
+      "js/dados/ficha-regras.js",
+      "js/dados/ficha-classes.js",
+      "js/dados/ficha-talentos.js",
       "js/dados/magias.js",
       "js/dados/itens.js",
       "js/dados/monstros.js"
@@ -98,7 +101,11 @@
     { nome: "app", partes: [
       "js/app/utilitarios.js",
       "js/app/personagem/constantes-e-estado.js",
+      "js/app/personagem/persistencia.js",
+      "js/app/personagem/regras-derivadas.js",
       "js/app/personagem/atributos.js",
+      "js/app/personagem/acoes-da-ficha.js",
+      "js/app/personagem/modais-da-ficha.js",
       "js/app/personagem/modais-de-edicao.js",
       "js/app/personagem/ficha.js",
       "js/app/personagem/sorteio.js",

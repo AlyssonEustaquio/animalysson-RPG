@@ -56,7 +56,7 @@ function combatPcStats(token) {
       veloc: sheet.speedCells,
       classe: sheet.className,
       maestria: profile.maestria == null ? masteryDefault : !!profile.maestria,
-      nivel: 1,
+      nivel: sheet.level || 1,
       ataquesPorAcao: Math.max(1, Math.min(4, Number(profile.ataquesPorAcao) || 1)),
       pericias: sheet.skillBonuses,
       dadoVida: sheet.hitDie

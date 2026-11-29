@@ -37,18 +37,18 @@ function getCharacterSheetActionData() {
       var bg = backgrounds && S.bg != null ? backgrounds[S.bg] : null;
       var scores = {}, abilityMods = {};
       ["FOR", "DES", "CON", "INT", "SAB", "CAR"].forEach(function(attr) {
-        scores[attr] = Math.min(20, base(attr) + originBonus(attr));
+        scores[attr] = typeof score === "function" ? score(attr) : Math.min(20, base(attr) + originBonus(attr));
         abilityMods[attr] = Math.floor((scores[attr] - 10) / 2);
       });
-      var proficiencyBonus = cls ? 2 : 0;
+      var proficiencyBonus = cls ? (window.Ficha ? window.Ficha.pb() : 2) : 0;
       var proficiencies = new Set((Array.isArray(S.skills) ? S.skills : []).concat(bg && Array.isArray(bg.s) ? bg.s : []));
       var skillBonuses = {};
       Object.keys(RPG_SKILL_ABILITIES).forEach(function(skill) {
         var ability = RPG_SKILL_ABILITIES[skill];
-        skillBonuses[skill] = abilityMods[ability] + (proficiencies.has(skill) ? proficiencyBonus : 0);
+        skillBonuses[skill] = window.Ficha ? window.Ficha.periciaBonus(skill) : abilityMods[ability] + (proficiencies.has(skill) ? proficiencyBonus : 0);
       });
       var speedText = typeof SP !== "undefined" && Array.isArray(SP) && S.sp != null && SP[S.sp] ? String(SP[S.sp].mov || "9 m") : "9 m";
-      var speedMatch = speedText.match(/(\d+(?:[.,]\d+)?)/);
+      var speedMatch = window.Ficha ? [null, String(window.Ficha.velocidade())] : speedText.match(/(\d+(?:[.,]\d+)?)/);
       var speedMeters = speedMatch ? Number(speedMatch[1].replace(",", ".")) : 9;
       if (invAtivo()) {
         var invSp = invSpeedMeters();
@@ -69,9 +69,10 @@ function getCharacterSheetActionData() {
         meleeAttack: abilityMods.FOR + proficiencyBonus,
         rangedAttack: abilityMods.DES + proficiencyBonus,
         toolsBonus,
-        hp: Math.max(1, Number(cls.d || 0) + abilityMods.CON),
+        hp: window.Ficha ? window.Ficha.pvMax() : Math.max(1, Number(cls.d || 0) + abilityMods.CON),
+        level: window.Ficha ? window.Ficha.nivel() : 1,
         armorClass: 10 + abilityMods.DES,
-        saveProficiencies: Array.isArray(cls.s) ? cls.s : [],
+        saveProficiencies: window.Ficha ? window.Ficha.salvaProfs() : Array.isArray(cls.s) ? cls.s : [],
         hitDie: Number(cls.d) || 8,
         speedCells
       };
@@ -191,6 +192,7 @@ function invOpts() {
     return typeof INV_OPTS !== "undefined" ? INV_OPTS : { chaveLocal: "animalysson-inventario" };
   }
 function invMov() {
+    if (window.Ficha && typeof S !== "undefined" && S && S.sp != null) return window.Ficha.velocidade();
     var sp = typeof S !== "undefined" && S && S.sp != null && typeof SP !== "undefined" ? SP[S.sp] : null;
     var m = String(sp && sp.mov || "9 m").match(/\d+(?:[.,]\d+)?/);
     return m ? parseFloat(m[0].replace(",", ".")) : 9;
@@ -205,7 +207,7 @@ function invCtx() {
     };
     var sp = typeof S !== "undefined" && S && S.sp != null && typeof SP !== "undefined" ? SP[S.sp] : null;
     var cl = typeof S !== "undefined" && S && S.cls != null && typeof CL !== "undefined" ? CL[S.cls] : null;
-    return { FOR: sc("FOR"), DES: sc("DES"), CON: sc("CON"), SAB: sc("SAB"), pb: 2, classe: cl ? cl.n : "", tamanho: sp ? sp.sz : "Médio", deslocamento: invMov() };
+    return { FOR: sc("FOR"), DES: sc("DES"), CON: sc("CON"), SAB: sc("SAB"), pb: window.Ficha ? window.Ficha.pb() : 2, classe: cl ? cl.n : "", tamanho: sp ? sp.sz : "Médio", deslocamento: invMov() };
   }
 function invStats() {
     if (typeof Inventario === "undefined" || typeof S === "undefined" || !S) return null;

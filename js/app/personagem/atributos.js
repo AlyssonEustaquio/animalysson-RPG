@@ -8,7 +8,10 @@ function bonus(a) {
   if (!b.a.includes(a)) return 0;
   return S.mode === "111" ? 1 : a === S.p2 ? 2 : a === S.p1 ? 1 : 0;
 }
-const score = (a) => Math.min(20, base(a) + bonus(a));
+function score(a) {
+  const bruto = base(a) + bonus(a) + asiBonus(a) + campeaoPrimal(a);
+  return Math.min(limiteAtr(a), bruto);
+}
 function pool() {
   return S.method === "std" ? STD : S.rolled;
 }
@@ -19,11 +22,20 @@ function stdOk() {
 function set(k, v) {
   S[k] = v;
   if (k === "method") S.std = {};
-  if (k === "cls") S.skills = [];
+  if (k === "cls") {
+    S.skills = [];
+    S.sub = null;
+    S.exp = [];
+    S.esc = {};
+    S.mag = { cant: [], prep: [], livro: [], iniciado: { cant: [], mag: "" } };
+    S.usos = {};
+    S.slotsUsados = [];
+  }
   if (k === "bg") {
     S.p2 = "";
     S.p1 = "";
   }
+  salvarFicha();
   render();
 }
 function mapset(m, a, v) {

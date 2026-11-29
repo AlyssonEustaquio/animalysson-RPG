@@ -33,7 +33,32 @@ const S = {
   rolled: [],
   lang: [],
   align: "",
-  modal: null
+  modal: null,
+  nivel: 1,
+  xp: 0,
+  sub: null,
+  hpRolls: {},
+  pv: null,
+  pvTemp: 0,
+  dvUsados: 0,
+  mortes: { s: 0, f: 0 },
+  morto: false,
+  insp: false,
+  exaust: 0,
+  cond: [],
+  conc: "",
+  asi: {},
+  exp: [],
+  extraSkills: [],
+  esc: {},
+  mag: { cant: [], prep: [], livro: [], iniciado: { cant: [], mag: "" } },
+  slotsUsados: [],
+  usos: {},
+  perfil: { aparencia: "", historia: "", tracos: "", ideais: "", vinculos: "", defeitos: "", notas: "" },
+  caExtra: 0,
+  pvExtra: 0,
+  aba: "pericias",
+  modo: 0
 };
 const SUG = { "Artífice": [8, 13, 14, 15, 12, 10], "Bárbaro": [15, 13, 14, 10, 12, 8], "Bardo": [8, 14, 12, 13, 10, 15], "Clérigo": [14, 8, 13, 10, 15, 12], "Druida": [8, 12, 14, 13, 15, 10], "Guerreiro": [15, 14, 13, 8, 10, 12], "Monge": [12, 15, 13, 10, 14, 8], "Paladino": [15, 10, 13, 8, 12, 14], "Guardião": [12, 15, 13, 8, 14, 10], "Ladino": [12, 15, 13, 14, 10, 8], "Feiticeiro": [10, 13, 14, 8, 12, 15], "Bruxo": [8, 14, 13, 12, 10, 15], "Mago": [8, 12, 13, 15, 14, 10] };
 const SC = { "Artífice": "INT", "Bardo": "CAR", "Bruxo": "CAR", "Clérigo": "SAB", "Druida": "SAB", "Feiticeiro": "CAR", "Guardião": "SAB", "Mago": "INT", "Paladino": "CAR" };

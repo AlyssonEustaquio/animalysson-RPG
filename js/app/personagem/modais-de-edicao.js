@@ -1,5 +1,6 @@
 function openModal(m) {
   S.modal = m;
+  S.filtroMagia = "";
   render();
 }
 function closeModal() {
@@ -36,7 +37,7 @@ function vPer() {
 }
 function modalIdent() {
   return `<h2>Identidade</h2>
-  <label>Nome<br><input style="width:100%" value="${(S.name || "").replace(/"/g, "&quot;")}" oninput="S.name=this.value"></label>
+  <label>Nome<br><input style="width:100%" value="${(S.name || "").replace(/"/g, "&quot;")}" oninput="S.name=this.value;salvarFicha()"></label>
   <p style="margin-top:12px;color:var(--mute)">Espécie, classe e origem têm seções próprias na ficha.</p>
   <div class="modal-actions"><button class="btn" onclick="closeModal()">Concluir</button></div>`;
 }
@@ -99,6 +100,15 @@ function renderModal() {
     return;
   }
   const map = { ident: modalIdent, sp: modalSp, cls: modalCls, bg: modalBg, atr: modalAtr, per: modalPer, align: modalAlign, lang: modalLang };
-  const body = (map[S.modal] || (() => "<p>…</p>"))();
+  const extra = map[S.modal] ? null : modalExtra(S.modal);
+  const body = extra !== null ? extra : (map[S.modal] || (() => "<p>…</p>"))();
+  const antigo = document.querySelector("#modal-root .modal");
+  const rolagem = antigo ? antigo.scrollTop : 0;
+  const lista = document.querySelector("#modal-root .sk-lista");
+  const rolagemLista = lista ? lista.scrollTop : 0;
   document.getElementById("modal-root").innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal"><button class="close-x" onclick="closeModal()" aria-label="Fechar">×</button>${body}</div></div>`;
+  const modalNovo = document.querySelector("#modal-root .modal");
+  if (modalNovo) modalNovo.scrollTop = rolagem;
+  const listaNova = document.querySelector("#modal-root .sk-lista");
+  if (listaNova) listaNova.scrollTop = rolagemLista;
 }

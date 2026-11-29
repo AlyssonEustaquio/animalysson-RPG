@@ -1,11 +1,9 @@
 function invMov() {
-  const sp = S.sp !== null ? SP[S.sp] : null;
-  if (!sp) return null;
-  const m = String(sp.mov || "9 m").match(/\d+(?:[.,]\d+)?/);
-  return m ? parseFloat(m[0].replace(",", ".")) : 9;
+  if (S.sp === null) return null;
+  return velocidadeBase();
 }
 function invCtx() {
-  return { FOR: score("FOR"), DES: score("DES"), CON: score("CON"), SAB: score("SAB"), pb: 2, classe: S.cls !== null ? CL[S.cls].n : "", tamanho: S.sp !== null ? SP[S.sp].sz : "Médio", deslocamento: invMov() };
+  return { FOR: score("FOR"), DES: score("DES"), CON: score("CON"), SAB: score("SAB"), pb: pbN(), classe: S.cls !== null ? CL[S.cls].n : "", tamanho: S.sp !== null ? SP[S.sp].sz : "Médio", deslocamento: invMov() };
 }
 const INV_OPTS = {
   chaveLocal: "animalysson-inventario",
@@ -31,14 +29,12 @@ function equippedAttacksHtml() {
 function movFicha(sp) {
   if (!sp) return "—";
   const st = invStats();
-  const base2 = sp.mov || "9 m";
-  if (!st) return base2;
-  if (st.montaria && st.montaria.deslocamento) return String(st.montaria.deslocamento).replace(".", ",") + " m (montado)";
-  if (st.penalidadeDeslocamento) {
-    const n = invMov() - st.penalidadeDeslocamento;
-    return String(n).replace(".", ",") + " m (−" + st.penalidadeDeslocamento + ")";
-  }
-  return base2;
+  const metros = (n) => String(Math.round(n * 10) / 10).replace(".", ",") + " m";
+  const suf = /\(.*\)/.test(sp.mov || "") ? " " + sp.mov.match(/\(.*\)/)[0] : "";
+  if (st && st.montaria && st.montaria.deslocamento) return metros(Number(st.montaria.deslocamento)) + " (montado)";
+  const v = velocidadeAtual();
+  if (st && st.penalidadeDeslocamento) return metros(Math.max(0, v - st.penalidadeDeslocamento)) + " (−" + st.penalidadeDeslocamento + ")";
+  return metros(v) + suf;
 }
 function addToInventory(index, btn) {
   const x = ITEMS[index];

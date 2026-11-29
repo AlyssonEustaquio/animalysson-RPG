@@ -1,96 +1,217 @@
+const ABAS = [["pericias", "Perícias"], ["combate", "Combate"], ["magias", "Magias"], ["caracteristicas", "Características"], ["talentos", "Talentos"], ["perfil", "Perfil"]];
+function bolhasUso(id, max, gastos) {
+  if (max > 12) {
+    return `<span class="contador"><button class="pm" onclick="ajustarUso('${id}',1,${max})">−</button><b>${max - gastos}/${max}</b><button class="pm" onclick="ajustarUso('${id}',-1,${max})">+</button></span>`;
+  }
+  let h = '<span class="bolhas">';
+  for (let i = 0; i < max; i++) h += `<button class="bolha${i < gastos ? " gasta" : ""}" onclick="alternarBolha('${id}',${i},${max})" aria-label="uso ${i + 1}"></button>`;
+  return h + "</span>";
+}
+function bolhasSlot(i, max) {
+  const u = (S.slotsUsados || [])[i] || 0;
+  let h = '<span class="bolhas">';
+  for (let j = 0; j < max; j++) h += `<button class="bolha${j < u ? " gasta" : ""}" onclick="bolhaSlot(${i},${j},${max})" aria-label="espaço ${j + 1}"></button>`;
+  return h + "</span>";
+}
+function ataquesPorAcao() {
+  const n = nivel(), c = clsNome();
+  if (c === "Guerreiro") return n >= 20 ? 4 : n >= 11 ? 3 : n >= 5 ? 2 : 1;
+  if (["Bárbaro", "Monge", "Paladino", "Guardião"].indexOf(c) >= 0) return n >= 5 ? 2 : 1;
+  if (c === "Bardo" && S.sub === "Colégio da Bravura" && n >= 6) return 2;
+  if (c === "Artífice" && (S.sub === "Armeiro" || S.sub === "Ferreiro de Batalha") && n >= 5) return 2;
+  return 1;
+}
+function destaquesClasse() {
+  const n = nivel(), c = clsNome(), l = [];
+  if (c === "Bárbaro") l.push("Dano de fúria: +" + (n < 9 ? 2 : n < 16 ? 3 : 4));
+  if (c === "Ladino") l.push("Ataque Furtivo: " + Math.ceil(n / 2) + "d6");
+  if (c === "Monge") {
+    l.push("Dado de Artes Marciais: d" + (n < 5 ? 6 : n < 11 ? 8 : n < 17 ? 10 : 12));
+    if (n >= 2) l.push("CD de Foco: " + (8 + pbN() + mod(score("SAB"))));
+  }
+  if (c === "Paladino" && n >= 6) l.push("Aura de Proteção: +" + Math.max(1, mod(score("CAR"))) + " nas salvaguardas (" + (n >= 18 ? "9" : "3") + " m)");
+  if ((c === "Clérigo" && n >= 2) || (c === "Paladino" && n >= 3)) l.push("CD de Canalizar Divindade: " + (8 + pbN() + mod(score(c === "Clérigo" ? "SAB" : "CAR"))));
+  if (c === "Guerreiro") l.push("Retomar o Fôlego: 1d10 + " + n);
+  if (c === "Bardo") l.push("Dado de Inspiração: d" + (n < 5 ? 6 : n < 10 ? 8 : n < 15 ? 10 : 12) + " · CD " + conjCD());
+  if (c === "Druida" && n >= 2) l.push("Forma Selvagem: duração " + Math.floor(n / 2) + " h");
+  if (c === "Mago" && n >= 1) l.push("Recuperação Arcana: soma até " + Math.ceil(n / 2) + " círculos");
+  if (c === "Feiticeiro" && n >= 2) l.push("Pontos de Feitiçaria: " + n);
+  if (c === "Guerreiro" && S.sub === "Mestre de Batalha" && n >= 3) l.push("CD de manobras: " + (8 + pbN() + Math.max(mod(score("FOR")), mod(score("DES")))));
+  if (c === "Guerreiro" && S.sub === "Campeão") l.push("Crítico em " + (n >= 15 ? "18–20" : n >= 3 ? "19–20" : "20"));
+  return l;
+}
 function vFicha() {
-  const c = S.cls !== null ? CL[S.cls] : null;
+  const c = clsAtual();
   const sp = S.sp !== null ? SP[S.sp] : null;
   const b = S.bg !== null ? BG[S.bg] : null;
-  const pb = c ? 2 : 0;
-  const prof =  new Set([...S.skills, ...b ? b.s : []]);
-  const hp = c ? Math.max(1, c.d + mod(score("CON"))) : 0;
-  const ac = c ? window.Inventario ? Inventario.calcularCA(Inventario.carregar(S, INV_OPTS).itens, invCtx()) : 10 + mod(score("DES")) : 0;
-  const per = 10 + mod(score("SAB")) + (prof.has("Percepção") ? pb : 0);
-  const ini = fmt(mod(score("DES")));
-  let h = `<div class="ficha">
-  <div class="f-top">
+  const pb = c ? pbN() : 0;
+  const hp = pvAtual(), hpm = pvMax();
+  const ac = c ? (window.Inventario ? Inventario.calcularCA(Inventario.carregar(S, INV_OPTS).itens, invCtx()) : 10 + mod(score("DES"))) + caExtraTotal() : 0;
+  const per = 10 + periciaBonus("Percepção");
+  const pend = pendencias();
+  const prox = nivel() < 20 ? RG.XP[nivel()] : null;
+  const sube = c && podeSubir();
+  let h = '<div class="ficha">';
+  if (S.morto) h += '<div class="f-aviso morte"><b>Personagem morto.</b> <button class="btn alt" onclick="reviver()">Reviver com 1 PV</button></div>';
+  if (c && pend.length) h += `<div class="f-aviso"><b>Pendências:</b> ${pend.map((p) => `<button class="chip" onclick="openModal('${p.m}')">${escHtml(p.t)}</button>`).join("")}</div>`;
+  if (sube) h += '<div class="f-aviso sobe"><b>XP suficiente para subir de nível.</b> <button class="btn" onclick="abrirSubida()">Subir de nível</button></div>';
+  h += `<div class="f-top">
    <div class="box f-fields">
-    <div class="f-field clickable" onclick="openModal('ident')"><span class="edit">editar</span><span class="lbl">Nome do personagem</span><span class="val">${S.name || "—"}</span></div>
+    <div class="f-field clickable" onclick="openModal('ident')"><span class="edit">editar</span><span class="lbl">Nome do personagem</span><span class="val">${escHtml(S.name || "—")}</span></div>
     <div class="row2">
-     <div class="f-field clickable" onclick="openModal('bg')"><span class="edit">editar</span><span class="lbl">Origem</span><span class="val">${b ? b.n : "—"}</span></div>
-     <div class="f-field clickable" onclick="openModal('cls')"><span class="edit">editar</span><span class="lbl">Classe</span><span class="val">${c ? c.n : "—"}</span></div>
+     <div class="f-field clickable" onclick="openModal('bg')"><span class="edit">editar</span><span class="lbl">Origem</span><span class="val">${b ? escHtml(b.n) : "—"}</span></div>
+     <div class="f-field clickable" onclick="openModal('cls')"><span class="edit">editar</span><span class="lbl">Classe</span><span class="val">${c ? escHtml(c.n) : "—"}</span></div>
     </div>
     <div class="row2">
-     <div class="f-field clickable" onclick="openModal('sp')"><span class="edit">editar</span><span class="lbl">Espécie</span><span class="val">${sp ? sp.n : "—"}</span></div>
-     <div class="f-field"><span class="lbl">Nível</span><span class="val">${c ? 1 : 0}</span></div>
+     <div class="f-field clickable" onclick="openModal('sp')"><span class="edit">editar</span><span class="lbl">Espécie</span><span class="val">${sp ? escHtml(sp.n) : "—"}</span></div>
+     <div class="f-field ${c && nivel() >= RG.PRIMEIRO_SUB ? "clickable" : ""}" ${c && nivel() >= RG.PRIMEIRO_SUB ? 'onclick="openModal(\'subc\')"' : ""}><span class="lbl">Subclasse</span><span class="val">${S.sub ? escHtml(S.sub) : c && nivel() >= RG.PRIMEIRO_SUB ? "escolher" : "nível 3"}</span></div>
+    </div>
+    <div class="f-nivel">
+     <div class="f-field"><span class="lbl">Nível</span><span class="val">${c ? nivel() : 0}</span></div>
+     <div class="nivel-btns"><button class="pm" onclick="descerNivel()" ${!c || nivel() <= 1 ? "disabled" : ""} title="Reduzir nível">−</button><button class="pm" onclick="abrirSubida()" ${!c || nivel() >= 20 ? "disabled" : ""} title="Subir de nível">+</button></div>
+     <div class="f-field clickable" onclick="openModal('xp')"><span class="edit">editar</span><span class="lbl">Experiência</span><span class="val">${S.xp}${prox ? " / " + prox : ""}</span></div>
     </div>
    </div>
    <div class="box f-combat">
     <div class="f-ac"><span class="lbl">CA</span><div class="big">${ac}</div></div>
     <div class="f-hp">
-     <div class="cell"><span class="lbl">PV atuais</span><div class="big">${hp}</div></div>
-     <div class="cell"><span class="lbl">PV máx.</span><div class="big">${hp}</div></div>
-     <div class="cell" style="grid-column:1/-1"><span class="lbl">Dado de vida</span><div class="big">${c ? "1d" + c.d : "0"}</div></div>
+     <div class="cell"><span class="lbl">PV atuais</span><div class="big${hp === 0 && c ? " zero" : ""}">${c ? hp : 0}</div></div>
+     <div class="cell"><span class="lbl">PV máx.</span><div class="big">${hpm}</div></div>
+     <div class="cell"><span class="lbl">PV temp.</span><div class="big">${S.pvTemp || 0}</div></div>
+     <div class="cell"><span class="lbl">Dados de vida</span><div class="big">${c ? dvRestantes() + "/" + nivel() + " d" + c.d : "0"}</div></div>
+     <div class="pv-controles"><input id="in-pv" type="number" min="0" value="1" aria-label="Valor"><button class="btn alt" onclick="acaoPv('dano')">Dano</button><button class="btn alt" onclick="acaoPv('cura')">Cura</button><button class="btn alt" onclick="acaoPv('temp')">Temp.</button></div>
     </div>
-    <div class="f-ac"><span class="lbl">Bônus prof.</span><div class="big">${fmt(pb)}</div></div>
+    <div class="f-ac"><span class="lbl">Bônus prof.</span><div class="big">${fmt(pb)}</div><button class="insp${S.insp ? " on" : ""}" onclick="alternarInsp()" title="Inspiração Heroica">★ Inspiração</button></div>
    </div>
    <div class="box" style="display:flex;flex-direction:column;gap:6px">
-    <div class="f-field clickable" onclick="openModal('align')"><span class="edit">editar</span><span class="lbl">Alinhamento</span><span class="val">${S.align || "—"}</span></div>
-    <div class="f-field clickable" onclick="openModal('lang')"><span class="edit">editar</span><span class="lbl">Idiomas</span><span class="val">Comum${S.lang.length ? ", " + S.lang.join(", ") : ""}</span></div>
+    <div class="f-field clickable" onclick="openModal('align')"><span class="edit">editar</span><span class="lbl">Alinhamento</span><span class="val">${escHtml(S.align || "—")}</span></div>
+    <div class="f-field clickable" onclick="openModal('lang')"><span class="edit">editar</span><span class="lbl">Idiomas</span><span class="val">${escHtml(idiomasFicha().join(", "))}</span></div>
+    <div class="descansos"><button class="btn alt" onclick="openModal('curto')" ${!c ? "disabled" : ""}>Descanso curto</button><button class="btn alt" onclick="descansoLongo()" ${!c ? "disabled" : ""}>Descanso longo</button></div>
+    <div class="modo-d20"><span class="lbl">Rolagens d20</span><div><button class="${S.modo < 0 ? "on" : ""}" onclick="alternarModo(-1)">Desv.</button><button class="${S.modo === 0 ? "on" : ""}" onclick="alternarModo(0)">Normal</button><button class="${S.modo > 0 ? "on" : ""}" onclick="alternarModo(1)">Vant.</button></div></div>
    </div>
   </div>
-
   <div class="f-mid">
    <div class="f-abilities">
     ${AB.map((a) => {
-    const sc = score(a), m = mod(sc), ps = c ? c.s.includes(a) : false;
-    return `<div class="box clickable ability" onclick="openModal('atr')">
-        <span class="edit">editar</span>
-        <div class="name">${ABN[a].toUpperCase()}</div>
-        <div class="score">${sc}</div>
-        <div class="mod">${fmt(m)}</div>
-        <div class="sv"><span class="dot${ps ? " p" : ""}"></span>salv. ${fmt(m + (ps ? pb : 0))}</div>
+    const sc = score(a), m = mod(sc), ps = salvaProfs().has(a) && !!c;
+    return `<div class="box ability"><button class="edit-atr" onclick="openModal('atr')" title="Editar atributos">✎</button>
+        <div class="clickable-roll" onclick="rolarAtributo('${a}')" title="Rolar teste"><div class="name">${ABN[a].toUpperCase()}</div><div class="score">${sc}</div><div class="mod">${fmt(m)}</div></div>
+        <div class="sv clickable-roll" onclick="rolarSalva('${a}')" title="Rolar salvaguarda"><span class="dot${ps ? " p" : ""}"></span>salv. ${fmt(salvaBonus(a))}</div>
       </div>`;
   }).join("")}
    </div>
    <div class="f-center">
     <div class="f-stats-row">
-     <div class="box"><span class="lbl">Iniciativa</span><div class="big">${ini}</div></div>
-     <div class="box clickable" onclick="openModal('sp')"><span class="edit">editar</span><span class="lbl">Deslocamento</span><div class="big">${movFicha(sp)}</div></div>
-     <div class="box clickable" onclick="openModal('sp')"><span class="edit">editar</span><span class="lbl">Tamanho</span><div class="big" style="font-size:.95rem">${sp ? sp.sz : "—"}</div></div>
+     <div class="box clickable" onclick="rolarIniciativa()"><span class="lbl">Iniciativa</span><div class="big">${fmt(iniciativaBonus())}</div></div>
+     <div class="box"><span class="lbl">Deslocamento</span><div class="big">${movFicha(sp)}</div></div>
+     <div class="box"><span class="lbl">Tamanho</span><div class="big" style="font-size:.95rem">${sp ? escHtml(sp.sz) : "—"}</div></div>
      <div class="box"><span class="lbl">Percepção passiva</span><div class="big">${per}</div></div>
     </div>
-    <div class="box clickable f-skills" onclick="openModal('per')">
-     <span class="edit">editar</span>
-     <div class="skill-col">
-      ${["Acrobacia", "Adestrar Animais", "Arcanismo", "Atletismo", "Atuação", "Enganação", "Furtividade", "História", "Intimidação"].map((k) => {
-    const p = prof.has(k);
-    return `<div class="skill-row"><span class="dot${p ? " p" : ""}"></span><span class="nm">${k}</span><span class="bon">${fmt(mod(score(SK[k])) + (p ? pb : 0))}</span></div>`;
-  }).join("")}
-     </div>
-     <div class="skill-col">
-      ${["Intuição", "Investigação", "Medicina", "Natureza", "Percepção", "Persuasão", "Prestidigitação", "Religião", "Sobrevivência"].map((k) => {
-    const p = prof.has(k);
-    return `<div class="skill-row"><span class="dot${p ? " p" : ""}"></span><span class="nm">${k}</span><span class="bon">${fmt(mod(score(SK[k])) + (p ? pb : 0))}</span></div>`;
-  }).join("")}
-     </div>
-    </div>
-    <div class="f-bottom">
-     <div class="box clickable f-features" onclick="openModal('bg')">
-      <span class="edit">editar</span>
-      <span class="lbl">Talentos / Antecedente</span>
-      ${b ? `<p><b>${b.n}</b> — ${b.f}</p><p>Perícias: ${b.s.join(" e ")}</p><p>Ferramenta: ${b.i}</p>` : "<p>—</p>"}
-     </div>
-    </div>
-    <div class="box clickable f-features" onclick="openModal('cls')">
-     <span class="edit">editar</span>
-     <span class="lbl">Características de classe</span>
-     ${c ? `<p><b>${c.n}</b> — ${CLD[c.n]}</p><p>Dado de vida d${c.d} · Salvaguardas ${c.s.map((a) => ABN[a]).join(", ")} · Atributo principal: ${c.p}</p>${SC[c.n] ? `<p>Conjuração (${ABN[SC[c.n]]}): CD ${8 + mod(score(SC[c.n])) + pb} · ataque ${fmt(mod(score(SC[c.n])) + pb)}</p>` : ""}` : "<p>—</p>"}
-    </div>
-    <div class="box">
-     <span class="lbl">Ataques</span>
-     <p>Corpo a corpo: ${fmt(mod(score("FOR")) + pb)} · À distância: ${fmt(mod(score("DES")) + pb)}</p>${equippedAttacksHtml(pb)}
-    </div>
+    ${exaustao() ? `<div class="f-aviso">Exaustão ${exaustao()}: ${RG.EXAUSTAO[exaustao()]}</div>` : ""}
+    ${S.conc ? `<div class="f-aviso conc">Concentrando em <b>${escHtml(S.conc)}</b> <button class="chip" onclick="definirConc('')">Encerrar</button></div>` : ""}
+    <div class="f-abas">${ABAS.map((x) => `<button class="${S.aba === x[0] ? "on" : ""}" onclick="S.aba='${x[0]}';render()">${x[1]}</button>`).join("")}</div>
+    <div class="f-aba-corpo">${vAba(S.aba, pb)}</div>
    </div>
   </div>
  </div>`;
   return h;
+}
+function vAba(aba, pb) {
+  const mapa = { pericias: abaPericias, combate: abaCombate, magias: abaMagias, caracteristicas: abaCaracteristicas, talentos: abaTalentos, perfil: abaPerfil };
+  return (mapa[aba] || abaPericias)(pb);
+}
+function linhaPericia(k) {
+  const prof = profSet().has(k), ex = expSet().has(k) && prof;
+  return `<div class="skill-row roll" onclick="rolarPericia('${k}')"><span class="dot${ex ? " p ex" : prof ? " p" : ""}"></span><span class="nm">${k} <small>${SK[k]}</small></span><span class="bon">${fmt(periciaBonus(k))}</span></div>`;
+}
+function abaPericias(pb) {
+  const nomes = Object.keys(SK);
+  const metade = Math.ceil(nomes.length / 2);
+  const p = proeficiencias();
+  return `<div class="box f-skills"><div class="skill-col">${nomes.slice(0, metade).map(linhaPericia).join("")}</div><div class="skill-col">${nomes.slice(metade).map(linhaPericia).join("")}</div></div>
+  <div class="box"><span class="lbl">Passivas</span><p>Percepção ${10 + periciaBonus("Percepção")} · Investigação ${10 + periciaBonus("Investigação")} · Intuição ${10 + periciaBonus("Intuição")}</p><p><small>● proficiente · ◉ especialista. Clique para rolar.</small></p>
+  <button class="btn alt" onclick="openModal('per')">Perícias de classe</button> ${slotsPericiaExtra() ? '<button class="btn alt" onclick="openModal(\'pex\')">Perícias extras</button>' : ""} ${qtdEspecialista() ? '<button class="btn alt" onclick="openModal(\'esp\')">Especialização</button>' : ""}</div>
+  <div class="box"><span class="lbl">Proficiências</span><p><b>Armaduras:</b> ${escHtml(proeficiencias().arm)}</p><p><b>Armas:</b> ${escHtml(p.arms)}</p><p><b>Ferramentas:</b> ${escHtml(p.fer)}</p></div>`;
+}
+function abaCombate(pb) {
+  const f = mod(score("FOR")), d = mod(score("DES"));
+  const desarmado = clsNome() === "Monge" ? "1d" + (nivel() < 5 ? 6 : nivel() < 11 ? 8 : nivel() < 17 ? 10 : 12) + fmt(Math.max(f, d)) : String(Math.max(1, 1 + f));
+  const dest = destaquesClasse();
+  const maes = (S.esc.maestria || []).map((n) => { const a = RG.ARMAS_MAESTRIA.find((x) => x.id === n); return escHtml(n) + (a ? " (" + escHtml(a.d.replace("Maestria: ", "")) + ")" : ""); });
+  let h = `<div class="box"><span class="lbl">Ataques</span><p>Ataques por ação: <b>${ataquesPorAcao()}</b></p><p>Corpo a corpo: ${fmt(f + pb)} · À distância: ${fmt(d + pb)}</p><p>Ataque desarmado: ${fmt((clsNome() === "Monge" ? Math.max(f, d) : f) + pb)} · dano ${desarmado}</p>${equippedAttacksHtml(pb)}${maes.length ? "<p>Maestrias: " + maes.join(", ") + "</p>" : ""}${qtdMaestria() ? '<button class="btn alt" onclick="openModal(\'esc:maestria\')">Escolher maestrias</button>' : ""}</div>`;
+  if (dest.length) h += `<div class="box"><span class="lbl">Destaques da classe</span>${dest.map((x) => "<p>" + escHtml(x) + "</p>").join("")}</div>`;
+  h += `<div class="box"><span class="lbl">Salvaguardas contra a morte</span>${morteHtml()}</div>`;
+  h += `<div class="box"><span class="lbl">Condições</span><div class="conds">${RG.CONDICOES.map((c) => `<button class="cond${S.cond.indexOf(c.n) >= 0 ? " on" : ""}" title="${escHtml(c.d)}" onclick="alternarCond('${c.n}')">${c.n}</button>`).join("")}</div>
+  <div class="exaust"><span>Exaustão</span><button class="pm" onclick="ajustarExaust(-1)">−</button><b>${exaustao()}</b><button class="pm" onclick="ajustarExaust(1)">+</button><small>${escHtml(RG.EXAUSTAO[exaustao()])}</small></div>${S.cond.length ? "<p>" + S.cond.map((n) => { const c = RG.CONDICOES.find((x) => x.n === n); return "<small><b>" + n + ":</b> " + escHtml(c ? c.d : "") + "</small>"; }).join("<br>") + "</p>" : ""}</div>`;
+  const res = resistencias();
+  if (res.length) h += `<div class="box"><span class="lbl">Resistências</span><p>${res.join(", ")}</p></div>`;
+  h += `<div class="box"><span class="lbl">Ajustes manuais</span><div class="row"><label>Bônus de CA<input type="number" value="${+S.caExtra || 0}" onchange="S.caExtra=+this.value||0;render()"></label><label>PV máx. extra<input type="number" value="${+S.pvExtra || 0}" onchange="S.pvExtra=+this.value||0;render()"></label></div></div>`;
+  return h;
+}
+function morteHtml() {
+  const c = clsAtual();
+  if (!c) return "<p>—</p>";
+  const caixas = (tipo) => [0, 1, 2].map((i) => `<button class="bolha${S.mortes[tipo] > i ? " gasta" : ""}" onclick="marcarMorte('${tipo}',${i})" aria-label="${tipo}"></button>`).join("");
+  return `<div class="morte"><span>Sucessos</span><span class="bolhas">${caixas("s")}</span><span>Falhas</span><span class="bolhas">${caixas("f")}</span><button class="btn alt" onclick="rolarMorte()" ${pvAtual() > 0 || S.morto ? "disabled" : ""}>Rolar</button></div>`;
+}
+function abaMagias() {
+  const d = classeConj();
+  if (!d || !conjAtivo()) return `<div class="box"><p>${clsAtual() ? "Esta classe não conjura magias neste nível." : "Escolha uma classe."}</p></div>`;
+  const max = slotsMaximos();
+  const idx = (n) => window.SPELLS.findIndex((m) => m.n === n);
+  const linha = (m, extra) => {
+    const i = idx(m.n);
+    return `<div class="magia-linha"><div><b>${escHtml(m.n)}</b> <small>${m.lvl ? m.lvl + "º · " : ""}${escHtml(m.escola)} · ${escHtml(m.tempo)} · ${escHtml(m.alcance)}${m.concentracao ? " · conc." : ""}${m.ritual ? " · ritual" : ""}</small></div><span>${extra}</span></div>`;
+  };
+  const porNome = (n) => window.SPELLS.find((m) => m.n === n);
+  const cant = S.mag.cant.map(porNome).filter(Boolean);
+  const prep = (d.grimorio ? S.mag.prep : S.mag.prep).map(porNome).filter(Boolean);
+  const titulo = d.tipo === "pacto" ? "Magia de Pacto" : "Espaços de magia";
+  let h = `<div class="box conj-stats"><div><span class="lbl">Atributo</span><b>${ABN[d.atr]}</b></div><div><span class="lbl">CD</span><b>${conjCD()}</b></div><div><span class="lbl">Ataque</span><b>${fmt(conjAtaque())}</b></div><div><span class="lbl">Truques</span><b>${S.mag.cant.length}/${qtdTruques()}</b></div><div><span class="lbl">Preparadas</span><b>${S.mag.prep.length}/${qtdPreparadas()}</b></div></div>`;
+  h += `<div class="box"><span class="lbl">${titulo}</span>${max.map((q, i) => q > 0 ? `<div class="slot-linha"><span>${i + 1}º círculo</span>${bolhasSlot(i, q)}<small>${slotsRestantes(i)}/${q}</small></div>` : "").join("")}</div>`;
+  h += `<div class="box"><span class="lbl">Truques</span>${cant.map((m) => linha(m, `<button class="btn alt" onclick="conjurarMagia(${idx(m.n)})">Conjurar</button>`)).join("") || "<p>Nenhum truque escolhido.</p>"}<button class="btn alt" onclick="openModal('mag:0')">Escolher truques</button></div>`;
+  h += `<div class="box"><span class="lbl">Magias preparadas</span>${prep.sort((a, b) => a.lvl - b.lvl).map((m) => linha(m, `<button class="btn alt" onclick="conjurarMagia(${idx(m.n)})">Conjurar</button>${m.ritual && d.ritual ? `<button class="btn alt" onclick="conjurarGratis(${idx(m.n)})">Ritual</button>` : ""}`)).join("") || "<p>Nenhuma magia preparada.</p>"}<button class="btn alt" onclick="openModal('mag:prep')">Escolher magias preparadas</button>${d.grimorio ? `<button class="btn alt" onclick="openModal('mag:livro')">Grimório (${S.mag.livro.length}/${qtdGrimorio()})</button>` : ""}</div>`;
+  h += '<div class="box"><small>Catálogo de magias do SRD 5.1. A lista não inclui todas as magias do Livro do Jogador 2024.</small></div>';
+  return h;
+}
+function abaCaracteristicas() {
+  const res = recursosAtivos();
+  let h = `<div class="box"><span class="lbl">Recursos</span>${res.map((r) => `<div class="recurso"><div><b>${escHtml(r.n)}</b> <small>${r.origem} · ${r.rec === "L" && !r.recCurto ? "descanso longo" : r.rec === "C1" ? "1 por descanso curto, todos no longo" : r.rec === "C" || r.recCurto ? "descanso curto" : "descanso longo"}${r.nota ? " · " + escHtml(r.nota) : ""}</small></div>${r.max >= 99 ? "<b>Ilimitado</b>" : bolhasUso(r.id, r.max, usosGastos(r.id))}</div>`).join("") || "<p>Sem recursos controlados.</p>"}</div>`;
+  const esc = [];
+  if (S.esc.ordem) esc.push("<p><b>" + RG.ORDEM[clsNome()].n + ":</b> " + S.esc.ordem + "</p>");
+  if (S.esc.estilo) esc.push("<p><b>Estilo de luta:</b> " + escHtml(S.esc.estilo) + "</p>");
+  if (S.esc.estilo2) esc.push("<p><b>Estilo adicional:</b> " + escHtml(S.esc.estilo2) + "</p>");
+  [["invocacoes", "Invocações", qtdInvocacoes()], ["metamagia", "Metamagia", qtdMetamagia()], ["manobras", "Manobras", qtdManobras()]].forEach((x) => {
+    if (x[2]) esc.push(`<p><b>${x[1]} (${(S.esc[x[0]] || []).length}/${x[2]}):</b> ${(S.esc[x[0]] || []).map(escHtml).join(", ") || "—"} <button class="chip" onclick="openModal('esc:${x[0]}')">editar</button></p>`);
+  });
+  if (esc.length) h += `<div class="box"><span class="lbl">Escolhas de classe</span>${esc.join("")}</div>`;
+  const e = espDados();
+  if (e) h += `<div class="box f-features"><span class="lbl">Espécie: ${espNome()}</span>${e.v ? "<p>" + e.v + "</p>" : ""}${e.t.map((t) => `<p><b>${escHtml(t[0])}.</b> ${escHtml(t[1])}</p>`).join("")}</div>`;
+  else if (espNome()) h += `<div class="box f-features"><span class="lbl">Espécie: ${espNome()}</span><p>Características de espécies de outras fontes: consulte o livro correspondente.</p></div>`;
+  const f = featuresAteNivel();
+  h += `<div class="box f-features"><span class="lbl">Características de classe${S.sub ? " e subclasse" : ""}</span>${f.length ? f.map((x) => `<p><b>Nv ${x.l} · ${escHtml(x.n)}</b>${x.fonte !== clsNome() ? " <small>(" + escHtml(x.fonte) + ")</small>" : ""} — ${escHtml(x.d)}</p>`).join("") : "<p>—</p>"}</div>`;
+  return h;
+}
+function abaTalentos() {
+  const lista = talentosAtivos();
+  let h = `<div class="box f-features"><span class="lbl">Talentos</span>${lista.map((t) => `<p><b>${escHtml(t.n)}</b> <small>(${escHtml(t.fonte)})</small> — ${escHtml(t.d)}</p>`).join("") || "<p>—</p>"}</div>`;
+  if (["Clérigo", "Druida", "Mago"].some((x) => temTalento("Iniciado em Magia (" + x + ")"))) {
+    const ini = S.mag.iniciado, i = window.SPELLS.findIndex((m) => m.n === ini.mag);
+    const usos = recursosAtivos().find((r) => r.id === "iniciado");
+    h += `<div class="box"><span class="lbl">Iniciado em Magia</span><p>Truques: ${ini.cant.join(", ") || "—"}</p><p>Magia: ${escHtml(ini.mag || "—")} ${i >= 0 && usos && usosRestantes(usos) > 0 ? `<button class="btn alt" onclick="ajustarUso('iniciado',1,1);conjurarGratis(${i})">Conjurar (grátis)</button>` : ""}</p><button class="btn alt" onclick="openModal('iniciado')">Escolher magias</button></div>`;
+  }
+  const h2 = Object.keys(S.asi).filter((l) => +l <= nivel()).sort((a, b) => a - b).map((l) => {
+    const e = S.asi[l];
+    return `<p><b>Nível ${l}:</b> ${e.t === "asi" ? Object.keys(e.a).map((a) => "+" + e.a[a] + " " + ABN[a]).join(", ") : escHtml(e.f) + (e.atr ? " (+1 " + ABN[e.atr] + ")" : "")}</p>`;
+  }).join("");
+  h += `<div class="box"><span class="lbl">Aumentos de atributo</span>${h2 || "<p>Nenhum ainda.</p>"}</div>`;
+  return h;
+}
+function campoPerfil(chave, rotulo, linhas) {
+  return `<label class="campo-perfil"><span class="lbl">${rotulo}</span><textarea rows="${linhas}" oninput="salvarCampoPerfil('${chave}',this.value)">${escHtml(S.perfil[chave] || "")}</textarea></label>`;
+}
+function abaPerfil() {
+  return `<div class="box perfil">${campoPerfil("aparencia", "Aparência", 3)}${campoPerfil("tracos", "Traços de personalidade", 3)}${campoPerfil("ideais", "Ideais", 2)}${campoPerfil("vinculos", "Vínculos", 2)}${campoPerfil("defeitos", "Defeitos", 2)}${campoPerfil("historia", "História", 5)}${campoPerfil("notas", "Notas", 5)}<button class="btn alt" onclick="reiniciarFicha()">Apagar ficha</button></div>`;
 }
 function renderCharacterPage() {
   const dado = '<div class="ficha-acoes"><button class="sortear-dado" onclick="rand()" title="Sortear personagem" aria-label="Sortear personagem">🎲</button></div>';

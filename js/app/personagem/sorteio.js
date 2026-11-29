@@ -4,6 +4,7 @@ function rSp() {
 function rCls() {
   S.cls = Math.floor(Math.random() * CL.length);
   S.skills = [];
+  limparEscolhasClasse();
 }
 function rBg() {
   S.bg = Math.floor(Math.random() * BG.length);
@@ -46,5 +47,18 @@ function rDet() {
 function rand() {
   const f = [rSp, rCls, rBg, rAtr, rPer, rDet];
   f.forEach((g) => g());
+  S.nivel = 1;
+  S.xp = 0;
+  S.hpRolls = {};
+  S.asi = {};
+  S.extraSkills = [];
+  S.pv = null;
+  S.pvTemp = 0;
+  S.dvUsados = 0;
+  S.mortes = { s: 0, f: 0 };
+  S.morto = false;
+  S.cond = [];
+  S.exaust = 0;
+  S.conc = "";
   render();
 }

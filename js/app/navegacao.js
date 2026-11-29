@@ -13,6 +13,7 @@ function updateTabs() {
   });
 }
 function render() {
+  salvarFicha();
   const appEl = document.getElementById("app");
   if (appEl) appEl.className = "view-" + ACTIVE_VIEW;
   updateTabs();

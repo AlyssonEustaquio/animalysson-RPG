@@ -424,3 +424,338 @@
 .sortear-dado:active {
   transform:rotate(-20deg) scale(.95);
 }
+
+.f-aviso {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  padding:6px 10px;
+  border:1px solid var(--red);
+  border-radius:6px;
+  background:var(--box);
+}
+
+.f-aviso.sobe {
+  border-color:#2e7d32;
+}
+
+.f-aviso.morte {
+  background:var(--red);
+  color:#fff;
+}
+
+.f-aviso.conc {
+  border-color:#1565c0;
+}
+
+.chip {
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--card);
+  color:var(--ink);
+  padding:2px 10px;
+  cursor:pointer;
+  font:inherit;
+}
+
+.chip:hover {
+  border-color:var(--red);
+}
+
+.f-nivel {
+  display:grid;
+  grid-template-columns:1fr auto 1.4fr;
+  gap:6px;
+  align-items:center;
+}
+
+.nivel-btns {
+  display:flex;
+  gap:4px;
+}
+
+.pv-controles {
+  grid-column:1 / -1;
+  display:flex;
+  gap:4px;
+  align-items:center;
+}
+
+.pv-controles input {
+  width:64px;
+  text-align:center;
+}
+
+.f-hp .big.zero {
+  color:var(--red);
+}
+
+.insp {
+  margin-top:4px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--card);
+  color:var(--mute);
+  cursor:pointer;
+  font:inherit;
+  padding:2px 4px;
+}
+
+.insp.on {
+  background:#f9a825;
+  color:#000;
+  border-color:#f9a825;
+}
+
+.descansos,
+.modo-d20 > div {
+  display:flex;
+  gap:4px;
+  flex-wrap:wrap;
+}
+
+.modo-d20 button {
+  flex:1;
+  border:1px solid var(--line);
+  background:var(--card);
+  color:var(--ink);
+  border-radius:6px;
+  cursor:pointer;
+  font:inherit;
+  padding:3px 6px;
+}
+
+.modo-d20 button.on {
+  background:var(--red);
+  border-color:var(--red);
+  color:#fff;
+}
+
+.ability {
+  position:relative;
+}
+
+.edit-atr {
+  position:absolute;
+  top:2px;
+  right:2px;
+  border:0;
+  background:transparent;
+  color:var(--mute);
+  cursor:pointer;
+  font:inherit;
+  opacity:.6;
+}
+
+.clickable-roll {
+  cursor:pointer;
+  border-radius:4px;
+}
+
+.clickable-roll:hover {
+  background:rgba(128,128,128,.15);
+}
+
+.skill-row.roll {
+  cursor:pointer;
+}
+
+.skill-row.roll:hover {
+  background:rgba(128,128,128,.15);
+}
+
+.skill-row small {
+  color:var(--mute);
+  font-size:.6rem;
+}
+
+.dot.ex {
+  box-shadow:0 0 0 2px var(--box),0 0 0 3px var(--red);
+}
+
+.f-abas {
+  display:flex;
+  gap:4px;
+  flex-wrap:wrap;
+  border-bottom:1px solid var(--line);
+  padding-bottom:4px;
+}
+
+.f-abas button {
+  border:1px solid var(--line);
+  border-radius:6px 6px 0 0;
+  background:var(--card);
+  color:var(--ink);
+  cursor:pointer;
+  font:inherit;
+  padding:4px 10px;
+}
+
+.f-abas button.on {
+  background:var(--red);
+  border-color:var(--red);
+  color:#fff;
+}
+
+.f-aba-corpo {
+  display:grid;
+  gap:8px;
+}
+
+.bolhas {
+  display:inline-flex;
+  gap:4px;
+  flex-wrap:wrap;
+  vertical-align:middle;
+}
+
+.bolha {
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  border:2px solid var(--red);
+  background:var(--red);
+  cursor:pointer;
+  padding:0;
+}
+
+.bolha.gasta {
+  background:transparent;
+}
+
+.contador {
+  display:inline-flex;
+  gap:6px;
+  align-items:center;
+}
+
+.recurso,
+.slot-linha,
+.magia-linha,
+.talento-linha {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  justify-content:space-between;
+  padding:4px 0;
+  border-bottom:1px dotted var(--line);
+  flex-wrap:wrap;
+}
+
+.recurso small,
+.magia-linha small,
+.talento-linha small {
+  color:var(--mute);
+}
+
+.conds {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+}
+
+.cond {
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--card);
+  color:var(--ink);
+  cursor:pointer;
+  font:inherit;
+  padding:2px 10px;
+}
+
+.cond.on {
+  background:var(--red);
+  border-color:var(--red);
+  color:#fff;
+}
+
+.exaust {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  flex-wrap:wrap;
+  margin-top:8px;
+}
+
+.morte {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+
+.conj-stats {
+  display:flex;
+  gap:16px;
+  flex-wrap:wrap;
+}
+
+.conj-stats > div {
+  display:flex;
+  flex-direction:column;
+}
+
+.conj-stats b {
+  font-size:1.1rem;
+}
+
+.busca-magia {
+  width:100%;
+  margin:6px 0;
+}
+
+.lista-simples {
+  margin:4px 0 0 18px;
+  padding:0;
+}
+
+.sk-lista {
+  max-height:45vh;
+  overflow-y:auto;
+}
+
+.sk label small.sub {
+  color:var(--mute);
+}
+
+.lista-talentos {
+  display:grid;
+  gap:4px;
+  max-height:38vh;
+  overflow-y:auto;
+}
+
+.talento-linha {
+  padding:6px;
+  border:1px solid var(--line);
+  border-radius:6px;
+}
+
+.perfil {
+  display:grid;
+  gap:8px;
+}
+
+.campo-perfil {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+
+.campo-perfil textarea {
+  width:100%;
+  resize:vertical;
+  font:inherit;
+  background:var(--bg);
+  color:var(--ink);
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:6px;
+}
+
+.btn[disabled] {
+  opacity:.45;
+  cursor:default;
+}
