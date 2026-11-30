@@ -787,3 +787,53 @@
   color:var(--mute);
 }
 
+
+#app .f-abas {
+  display:grid;
+  grid-template-columns:repeat(6, minmax(0, 1fr));
+  gap:4px;
+  padding-bottom:6px;
+}
+
+#app .f-abas button {
+  width:100%;
+  min-width:0;
+  height:36px;
+  box-sizing:border-box;
+  padding:0 4px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  font-weight:600;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  border-radius:7px;
+  border:1px solid #51493b;
+}
+
+#app .f-abas button.on {
+  background:var(--red);
+  border-color:var(--red);
+  color:#fff;
+}
+
+#app .modo-d20 button.on,
+#app .cond.on {
+  background:var(--red);
+  border-color:var(--red);
+  color:#fff;
+}
+
+#app .insp.on {
+  background:#f9a825;
+  border-color:#f9a825;
+  color:#000;
+}
+
+@media (max-width: 700px) {
+  #app .f-abas {
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+  }
+}
