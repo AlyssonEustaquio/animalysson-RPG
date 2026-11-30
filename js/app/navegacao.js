@@ -12,6 +12,8 @@ function switchView(view) {
   render();
 }
 function updateTabs() {
+  const antiga = document.getElementById("tab-inventory");
+  if (antiga) antiga.remove();
   ["character", "items", "inventory", "monsters", "spells", "maps"].forEach(function(v) {
     const el = document.getElementById("tab-" + v);
     if (el) el.classList.toggle("on", ACTIVE_VIEW === v);
