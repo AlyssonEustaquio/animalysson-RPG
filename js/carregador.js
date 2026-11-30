@@ -119,6 +119,7 @@
       "js/app/itens/descricoes-e-precos.js",
       "js/app/itens/catalogo-de-itens.js",
       "js/app/monstros/catalogo-de-monstros.js",
+      "js/app/magias/catalogo-de-magias.js",
       "js/app/inventario/pagina-do-inventario.js",
       "js/app/mapas/pagina-do-mapa.js",
       "js/app/navegacao.js",

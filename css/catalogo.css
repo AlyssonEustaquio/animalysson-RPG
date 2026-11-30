@@ -440,3 +440,63 @@ html body #app.view-monsters #monster-detail {
     grid-template-rows: minmax(0, 1fr) minmax(130px, 38%) !important;
   }
 }
+
+/* Magias */
+html body #app.view-spells {
+  overflow: hidden !important;
+}
+
+html body #app.view-spells .catalog-head,
+html body #app.view-spells .catalog-tools,
+html body #app.view-spells .catalog-count {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+}
+
+html body #app.view-spells .catalog-layout {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 34%) !important;
+  flex: 1 1 0 !important;
+  width: 100% !important;
+  height: auto !important;
+  max-height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  align-items: stretch !important;
+}
+
+html body #app.view-spells .catalog-layout > section,
+html body #app.view-spells .catalog-layout > aside {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+html body #app.view-spells .catalog-grid {
+  min-width: 0 !important;
+  min-height: min-content !important;
+  align-content: start !important;
+}
+
+html body #app.view-spells .catalog-detail {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+@media (max-width: 700px) {
+  html body #app.view-spells .catalog-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) minmax(130px, 38%) !important;
+  }
+}

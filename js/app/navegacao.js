@@ -4,10 +4,11 @@ function switchView(view) {
   S.modal = null;
   ITEM_QUERY = "";
   MONSTER_QUERY = "";
+  SPELL_QUERY = "";
   render();
 }
 function updateTabs() {
-  ["character", "items", "inventory", "monsters", "maps"].forEach(function(v) {
+  ["character", "items", "inventory", "monsters", "spells", "maps"].forEach(function(v) {
     const el = document.getElementById("tab-" + v);
     if (el) el.classList.toggle("on", ACTIVE_VIEW === v);
   });
@@ -25,5 +26,6 @@ function render() {
   if (ACTIVE_VIEW === "character") renderCharacterPage();
   else if (ACTIVE_VIEW === "items") renderItemsPage();
   else if (ACTIVE_VIEW === "inventory") renderInventoryPage();
+  else if (ACTIVE_VIEW === "spells") renderSpellsPage();
   else renderMonstersPage();
 }

@@ -56,7 +56,7 @@ main {
   box-sizing: border-box;
 }
 
-#app:not(.view-items):not(.view-monsters):not(.view-maps) {
+#app:not(.view-items):not(.view-monsters):not(.view-spells):not(.view-maps) {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
