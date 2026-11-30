@@ -198,6 +198,15 @@
       porEn[norm(novo.en)] = novo;
     }
   });
+  (window.MAGIAS_COMPL || []).forEach((bloco) => {
+    bloco.trim().split("\n").forEach((linha) => {
+      const p = linha.split("|");
+      if (p.length < 6) return;
+      const m = porEn[norm(p[0])];
+      if (!m || m.detalhado) return;
+      Object.assign(m, { comp: p[1].split(",").join(", "), mat: p[2], dur: p[3], desc: p[4], aprim: p[5], detalhado: true });
+    });
+  });
   SPELLS.sort((a, b) => a.lvl - b.lvl || a.n.localeCompare(b.n, "pt-BR"));
   window.SPELLS_BY_LEVEL = SPELLS.reduce((indice, spell) => {
     (indice[spell.lvl] = indice[spell.lvl] || []).push(spell);

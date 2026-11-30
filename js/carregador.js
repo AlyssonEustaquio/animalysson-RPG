@@ -15,6 +15,11 @@
       "js/dados/ficha-talentos.js",
       "js/dados/magias.js",
       "js/dados/lotes-gerados.js",
+      "js/dados/magias-complementar-1.js",
+      "js/dados/magias-complementar-2.js",
+      "js/dados/magias-complementar-3.js",
+      "js/dados/magias-complementar-4.js",
+      "js/dados/magias-complementar-5.js",
       "js/dados/integra-lotes.js",
       "js/dados/itens.js",
       "js/dados/monstros.js"
