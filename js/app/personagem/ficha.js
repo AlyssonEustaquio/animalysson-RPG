@@ -1,4 +1,4 @@
-const ABAS = [["pericias", "Perícias"], ["combate", "Combate"], ["magias", "Magias"], ["caracteristicas", "Características"], ["talentos", "Talentos"], ["perfil", "Perfil"]];
+const ABAS = [["pericias", "Perícias"], ["combate", "Combate"], ["magias", "Magias"], ["caracteristicas", "Características"], ["talentos", "Talentos"], ["inventario", "Inventário"], ["perfil", "Perfil"]];
 function bolhasUso(id, max, gastos) {
   if (max > 12) {
     return `<span class="contador"><button class="pm" onclick="ajustarUso('${id}',1,${max})">−</button><b>${max - gastos}/${max}</b><button class="pm" onclick="ajustarUso('${id}',-1,${max})">+</button></span>`;
@@ -55,6 +55,13 @@ function vFicha() {
   if (S.morto) h += '<div class="f-aviso morte"><b>Personagem morto.</b> <button class="btn alt" onclick="reviver()">Reviver com 1 PV</button></div>';
   if (c && pend.length) h += `<div class="f-aviso"><b>Pendências:</b> ${pend.map((p) => `<button class="chip" onclick="openModal('${p.m}')">${escHtml(p.t)}</button>`).join("")}</div>`;
   if (sube) h += '<div class="f-aviso sobe"><b>XP suficiente para subir de nível.</b> <button class="btn" onclick="abrirSubida()">Subir de nível</button></div>';
+  if (exaustao()) h += `<div class="f-aviso">Exaustão ${exaustao()}: ${RG.EXAUSTAO[exaustao()]}</div>`;
+  if (S.conc) h += `<div class="f-aviso conc">Concentrando em <b>${escHtml(S.conc)}</b> <button class="chip" onclick="definirConc('')">Encerrar</button></div>`;
+  if (S.aba !== "pericias") {
+    h += `<div class="box f-resumo"><b>${escHtml(S.name || "Sem nome")}</b><span>${c ? escHtml(c.n) + " " + nivel() : "Sem classe"}</span><span>CA <b>${ac}</b></span><span>PV <b>${c ? hp + "/" + hpm : "0"}</b></span><span>Bônus prof. <b>${fmt(pb)}</b></span><span>Iniciativa <b>${fmt(iniciativaBonus())}</b></span></div>`;
+    if (S.aba === "inventario") return h + '<div id="inv-host" class="inv-na-ficha"></div></div>';
+    return h + `<div class="f-aba-cheia">${vAba(S.aba, pb)}</div></div>`;
+  }
   h += `<div class="f-top">
    <div class="box f-fields">
     <div class="f-field clickable" onclick="openModal('ident')"><span class="edit">editar</span><span class="lbl">Nome do personagem</span><span class="val">${escHtml(S.name || "—")}</span></div>
@@ -105,9 +112,7 @@ function vFicha() {
      <div class="box"><span class="lbl">Tamanho</span><div class="big">${sp ? escHtml(sp.sz) : "—"}</div></div>
      <div class="box"><span class="lbl">Percepção passiva</span><div class="big">${per}</div></div>
     </div>
-    ${exaustao() ? `<div class="f-aviso">Exaustão ${exaustao()}: ${RG.EXAUSTAO[exaustao()]}</div>` : ""}
-    ${S.conc ? `<div class="f-aviso conc">Concentrando em <b>${escHtml(S.conc)}</b> <button class="chip" onclick="definirConc('')">Encerrar</button></div>` : ""}
-    <div class="f-aba-corpo">${vAba(S.aba, pb)}</div>
+    <div class="f-aba-corpo">${abaPericias(pb)}</div>
    </div>
   </div>
  </div>`;
@@ -242,5 +247,6 @@ function barraAbas() {
 function renderCharacterPage() {
   const dado = '<button class="sortear-dado" onclick="rand()" title="Sortear personagem" aria-label="Sortear personagem">🎲</button>';
   document.getElementById("app").innerHTML = `<div class="ficha-acoes">${barraAbas()}${dado}</div>` + vFicha();
+  if (S.aba === "inventario") montarInventarioNaFicha();
   renderModal();
 }

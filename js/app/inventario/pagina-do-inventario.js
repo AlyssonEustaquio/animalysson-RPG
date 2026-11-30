@@ -50,24 +50,31 @@ function addToInventory(index, btn) {
     }, 1400);
   }
 }
-function renderInventoryPage() {
-  const app = document.getElementById("app");
+function prepararCatalogoInventario() {
+  if (INV_OPTS.catalogo) return;
+  const vistos = new Set(), todos = [];
+  ITEMS.concat(Array.isArray(MAGIC_ITEMS) ? MAGIC_ITEMS.map(function(m) {
+    return Object.assign({ magico: true }, m);
+  }) : []).forEach(function(x) {
+    const k = norm((x.n || "") + "|" + (x.en || ""));
+    if (vistos.has(k)) return;
+    vistos.add(k);
+    todos.push(Inventario.deCatalogo(x));
+  });
+  INV_OPTS.catalogo = todos;
+}
+function montarInventarioNaFicha() {
+  const host = document.getElementById("inv-host");
+  if (!host) return;
   if (!window.Inventario) {
-    app.innerHTML = '<div class="empty-state">inventario.js não encontrado.</div>';
+    host.innerHTML = '<div class="empty-state">inventario.js não encontrado.</div>';
     return;
   }
-  if (!INV_OPTS.catalogo) {
-    const vistos =  new Set(), todos = [];
-    ITEMS.concat(Array.isArray(MAGIC_ITEMS) ? MAGIC_ITEMS.map(function(m) {
-      return Object.assign({ magico: true }, m);
-    }) : []).forEach(function(x) {
-      const k = norm((x.n || "") + "|" + (x.en || ""));
-      if (vistos.has(k)) return;
-      vistos.add(k);
-      todos.push(Inventario.deCatalogo(x));
-    });
-    INV_OPTS.catalogo = todos;
-  }
-  app.innerHTML = '<div id="inv-host"></div>';
-  Inventario.montar(document.getElementById("inv-host"), S, INV_OPTS);
+  prepararCatalogoInventario();
+  Inventario.montar(host, S, INV_OPTS);
+}
+function renderInventoryPage() {
+  S.aba = "inventario";
+  ACTIVE_VIEW = "character";
+  render();
 }

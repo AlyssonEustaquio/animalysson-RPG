@@ -435,15 +435,6 @@
   font-size:2rem;
   line-height:1;
   cursor:pointer;
-  transition:transform .15s;
-}
-
-.sortear-dado:hover {
-  transform:rotate(20deg) scale(1.1);
-}
-
-.sortear-dado:active {
-  transform:rotate(-20deg) scale(.95);
 }
 
 .f-aviso {
@@ -917,4 +908,59 @@
 
 #app .f-stats-row .box {
   align-self:start;
+}
+
+
+#app:not(#x) .sortear-dado,
+#app:not(#x) .sortear-dado:hover,
+#app:not(#x) .sortear-dado:active,
+#app:not(#x) .sortear-dado:focus {
+  transform:none;
+  transition:none;
+}
+
+#app:not(#x) .f-abas {
+  grid-template-columns:repeat(7, minmax(0, 1fr));
+}
+
+#app:not(#x) .f-abas button.on,
+#app:not(#x) .f-abas button.on:hover {
+  background:var(--red);
+  border-color:var(--red);
+  color:#fff;
+}
+
+.f-resumo {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 18px;
+  padding:8px 12px;
+}
+
+.f-resumo b {
+  font-size:.95rem;
+}
+
+.f-aba-cheia {
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap:8px;
+  align-items:start;
+  align-content:start;
+}
+
+.f-aba-cheia > .f-features,
+.f-aba-cheia > .perfil {
+  grid-column:1 / -1;
+}
+
+.inv-na-ficha {
+  min-width:0;
+}
+
+@media (max-width: 700px) {
+  #app:not(#x) .f-abas {
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+  }
 }

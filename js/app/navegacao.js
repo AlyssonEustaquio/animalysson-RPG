@@ -1,5 +1,9 @@
 let ACTIVE_VIEW = "character";
 function switchView(view) {
+  if (view === "inventory") {
+    view = "character";
+    S.aba = "inventario";
+  }
   ACTIVE_VIEW = view;
   S.modal = null;
   ITEM_QUERY = "";
@@ -25,7 +29,6 @@ function render() {
   }
   if (ACTIVE_VIEW === "character") renderCharacterPage();
   else if (ACTIVE_VIEW === "items") renderItemsPage();
-  else if (ACTIVE_VIEW === "inventory") renderInventoryPage();
   else if (ACTIVE_VIEW === "spells") renderSpellsPage();
   else renderMonstersPage();
 }
