@@ -79,7 +79,6 @@ function vFicha() {
      <div class="cell"><span class="lbl">PV máx.</span><div class="big">${hpm}</div></div>
      <div class="cell"><span class="lbl">PV temp.</span><div class="big">${S.pvTemp || 0}</div></div>
      <div class="cell"><span class="lbl">Dados de vida</span><div class="big">${c ? dvRestantes() + "/" + nivel() + " d" + c.d : "0"}</div></div>
-     <div class="pv-controles"><input id="in-pv" type="number" min="0" value="1" aria-label="Valor"><button class="btn alt" onclick="acaoPv('dano')">Dano</button><button class="btn alt" onclick="acaoPv('cura')">Cura</button><button class="btn alt" onclick="acaoPv('temp')">Temp.</button></div>
     </div>
     <div class="f-ac"><span class="lbl">Bônus prof.</span><div class="big">${fmt(pb)}</div><button class="insp${S.insp ? " on" : ""}" onclick="alternarInsp()" title="Inspiração Heroica">★ Inspiração</button></div>
    </div>
@@ -87,7 +86,6 @@ function vFicha() {
     <div class="f-field clickable" onclick="openModal('align')"><span class="edit">editar</span><span class="lbl">Alinhamento</span><span class="val">${escHtml(S.align || "—")}</span></div>
     <div class="f-field clickable" onclick="openModal('lang')"><span class="edit">editar</span><span class="lbl">Idiomas</span><span class="val">${escHtml(idiomasFicha().join(", "))}</span></div>
     <div class="descansos"><button class="btn alt" onclick="openModal('curto')" ${!c ? "disabled" : ""}>Descanso curto</button><button class="btn alt" onclick="descansoLongo()" ${!c ? "disabled" : ""}>Descanso longo</button></div>
-    <div class="modo-d20"><span class="lbl">Rolagens d20</span><div><button class="${S.modo < 0 ? "on" : ""}" onclick="alternarModo(-1)">Desv.</button><button class="${S.modo === 0 ? "on" : ""}" onclick="alternarModo(0)">Normal</button><button class="${S.modo > 0 ? "on" : ""}" onclick="alternarModo(1)">Vant.</button></div></div>
    </div>
   </div>
   <div class="f-mid">
