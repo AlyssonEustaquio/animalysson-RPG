@@ -897,3 +897,24 @@
     grid-template-columns:repeat(2, minmax(0, 1fr));
   }
 }
+
+#app .f-mid {
+  align-items:start;
+}
+
+#app .f-center,
+#app .f-aba-corpo,
+#app .f-stats-row,
+#app .f-skills {
+  align-content:start;
+  align-items:start;
+}
+
+#app .f-center > *,
+#app .f-aba-corpo > * {
+  align-self:start;
+}
+
+#app .f-stats-row .box {
+  align-self:start;
+}
