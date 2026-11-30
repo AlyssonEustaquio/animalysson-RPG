@@ -104,7 +104,7 @@ function vFicha() {
     <div class="f-stats-row">
      <div class="box clickable" onclick="rolarIniciativa()"><span class="lbl">Iniciativa</span><div class="big">${fmt(iniciativaBonus())}</div></div>
      <div class="box"><span class="lbl">Deslocamento</span><div class="big">${movFicha(sp)}</div></div>
-     <div class="box"><span class="lbl">Tamanho</span><div class="big" style="font-size:.95rem">${sp ? escHtml(sp.sz) : "—"}</div></div>
+     <div class="box"><span class="lbl">Tamanho</span><div class="big">${sp ? escHtml(sp.sz) : "—"}</div></div>
      <div class="box"><span class="lbl">Percepção passiva</span><div class="big">${per}</div></div>
     </div>
     ${exaustao() ? `<div class="f-aviso">Exaustão ${exaustao()}: ${RG.EXAUSTAO[exaustao()]}</div>` : ""}
