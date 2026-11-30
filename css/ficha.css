@@ -403,8 +403,29 @@
 
 .ficha-acoes {
   display:flex;
-  justify-content:flex-end;
+  align-items:flex-start;
+  gap:8px;
   margin-bottom:6px;
+  position:sticky;
+  top:0;
+  z-index:5;
+  padding:4px 0;
+  background:var(--bg);
+}
+
+.ficha-acoes .f-abas {
+  flex:1;
+  min-width:0;
+}
+
+.ficha-acoes .sortear-dado {
+  flex:0 0 44px;
+  width:44px;
+  height:36px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:0;
 }
 
 .sortear-dado {

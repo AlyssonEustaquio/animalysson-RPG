@@ -109,7 +109,6 @@ function vFicha() {
     </div>
     ${exaustao() ? `<div class="f-aviso">Exaustão ${exaustao()}: ${RG.EXAUSTAO[exaustao()]}</div>` : ""}
     ${S.conc ? `<div class="f-aviso conc">Concentrando em <b>${escHtml(S.conc)}</b> <button class="chip" onclick="definirConc('')">Encerrar</button></div>` : ""}
-    <div class="f-abas">${ABAS.map((x) => `<button class="${S.aba === x[0] ? "on" : ""}" onclick="S.aba='${x[0]}';render()">${x[1]}</button>`).join("")}</div>
     <div class="f-aba-corpo">${vAba(S.aba, pb)}</div>
    </div>
   </div>
@@ -239,8 +238,11 @@ function campoPerfil(chave, rotulo, linhas) {
 function abaPerfil() {
   return `<div class="box perfil">${campoPerfil("aparencia", "Aparência", 3)}${campoPerfil("tracos", "Traços de personalidade", 3)}${campoPerfil("ideais", "Ideais", 2)}${campoPerfil("vinculos", "Vínculos", 2)}${campoPerfil("defeitos", "Defeitos", 2)}${campoPerfil("historia", "História", 5)}${campoPerfil("notas", "Notas", 5)}<button class="btn alt" onclick="reiniciarFicha()">Apagar ficha</button></div>`;
 }
+function barraAbas() {
+  return `<div class="f-abas">${ABAS.map((x) => `<button class="${S.aba === x[0] ? "on" : ""}" onclick="S.aba='${x[0]}';render()">${x[1]}</button>`).join("")}</div>`;
+}
 function renderCharacterPage() {
-  const dado = '<div class="ficha-acoes"><button class="sortear-dado" onclick="rand()" title="Sortear personagem" aria-label="Sortear personagem">🎲</button></div>';
-  document.getElementById("app").innerHTML = dado + vFicha();
+  const dado = '<button class="sortear-dado" onclick="rand()" title="Sortear personagem" aria-label="Sortear personagem">🎲</button>';
+  document.getElementById("app").innerHTML = `<div class="ficha-acoes">${barraAbas()}${dado}</div>` + vFicha();
   renderModal();
 }
