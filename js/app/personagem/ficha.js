@@ -1,4 +1,7 @@
-const ABAS = [["pericias", "Perícias"], ["combate", "Combate"], ["magias", "Magias"], ["caracteristicas", "Características"], ["talentos", "Talentos"], ["inventario", "Inventário"], ["perfil", "Perfil"]];
+const ABAS = [["pericias", "Perícias"], ["combate", "Combate"], ["magias", "Magias"], ["caracteristicas", "Características"], ["inventario", "Inventário"], ["perfil", "Perfil"]];
+function colunas(tipo, ...cols) {
+  return `<div class="f-cols ${tipo}">${cols.map((c) => `<div class="f-col">${c.join("")}</div>`).join("")}</div>`;
+}
 function bolhasUso(id, max, gastos) {
   if (max > 12) {
     return `<span class="contador"><button class="pm" onclick="ajustarUso('${id}',1,${max})">−</button><b>${max - gastos}/${max}</b><button class="pm" onclick="ajustarUso('${id}',-1,${max})">+</button></span>`;
@@ -119,7 +122,7 @@ function vFicha() {
   return h;
 }
 function vAba(aba, pb) {
-  const mapa = { pericias: abaPericias, combate: abaCombate, magias: abaMagias, caracteristicas: abaCaracteristicas, talentos: abaTalentos, perfil: abaPerfil };
+  const mapa = { pericias: abaPericias, combate: abaCombate, magias: abaMagias, caracteristicas: abaCaracteristicas, perfil: abaPerfil };
   return (mapa[aba] || abaPericias)(pb);
 }
 function linhaPericia(k) {
@@ -140,15 +143,15 @@ function abaCombate(pb) {
   const desarmado = clsNome() === "Monge" ? "1d" + (nivel() < 5 ? 6 : nivel() < 11 ? 8 : nivel() < 17 ? 10 : 12) + fmt(Math.max(f, d)) : String(Math.max(1, 1 + f));
   const dest = destaquesClasse();
   const maes = (S.esc.maestria || []).map((n) => { const a = RG.ARMAS_MAESTRIA.find((x) => x.id === n); return escHtml(n) + (a ? " (" + escHtml(a.d.replace("Maestria: ", "")) + ")" : ""); });
-  let h = `<div class="box"><span class="lbl">Ataques</span><p>Ataques por ação: <b>${ataquesPorAcao()}</b></p><p>Corpo a corpo: ${fmt(f + pb)} · À distância: ${fmt(d + pb)}</p><p>Ataque desarmado: ${fmt((clsNome() === "Monge" ? Math.max(f, d) : f) + pb)} · dano ${desarmado}</p>${equippedAttacksHtml(pb)}${maes.length ? "<p>Maestrias: " + maes.join(", ") + "</p>" : ""}${qtdMaestria() ? '<button class="btn alt" onclick="openModal(\'esc:maestria\')">Escolher maestrias</button>' : ""}</div>`;
-  if (dest.length) h += `<div class="box"><span class="lbl">Destaques da classe</span>${dest.map((x) => "<p>" + escHtml(x) + "</p>").join("")}</div>`;
-  h += `<div class="box"><span class="lbl">Salvaguardas contra a morte</span>${morteHtml()}</div>`;
-  h += `<div class="box"><span class="lbl">Condições</span><div class="conds">${RG.CONDICOES.map((c) => `<button class="cond${S.cond.indexOf(c.n) >= 0 ? " on" : ""}" title="${escHtml(c.d)}" onclick="alternarCond('${c.n}')">${c.n}</button>`).join("")}</div>
+  const pAtq = `<div class="box"><span class="lbl">Ataques</span><p>Ataques por ação: <b>${ataquesPorAcao()}</b></p><p>Corpo a corpo: ${fmt(f + pb)} · À distância: ${fmt(d + pb)}</p><p>Ataque desarmado: ${fmt((clsNome() === "Monge" ? Math.max(f, d) : f) + pb)} · dano ${desarmado}</p>${equippedAttacksHtml(pb)}${maes.length ? "<p>Maestrias: " + maes.join(", ") + "</p>" : ""}${qtdMaestria() ? '<button class="btn alt" onclick="openModal(\'esc:maestria\')">Escolher maestrias</button>' : ""}</div>`;
+  const pDest = dest.length ? `<div class="box"><span class="lbl">Destaques da classe</span>${dest.map((x) => "<p>" + escHtml(x) + "</p>").join("")}</div>` : "";
+  const pMorte = `<div class="box"><span class="lbl">Salvaguardas contra a morte</span>${morteHtml()}</div>`;
+  const pCond = `<div class="box"><span class="lbl">Condições</span><div class="conds">${RG.CONDICOES.map((c) => `<button class="cond${S.cond.indexOf(c.n) >= 0 ? " on" : ""}" title="${escHtml(c.d)}" onclick="alternarCond('${c.n}')">${c.n}</button>`).join("")}</div>
   <div class="exaust"><span>Exaustão</span><button class="pm" onclick="ajustarExaust(-1)">−</button><b>${exaustao()}</b><button class="pm" onclick="ajustarExaust(1)">+</button><small>${escHtml(RG.EXAUSTAO[exaustao()])}</small></div>${S.cond.length ? "<p>" + S.cond.map((n) => { const c = RG.CONDICOES.find((x) => x.n === n); return "<small><b>" + n + ":</b> " + escHtml(c ? c.d : "") + "</small>"; }).join("<br>") + "</p>" : ""}</div>`;
   const res = resistencias();
-  if (res.length) h += `<div class="box"><span class="lbl">Resistências</span><p>${res.join(", ")}</p></div>`;
-  h += `<div class="box"><span class="lbl">Ajustes manuais</span><div class="row"><label>Bônus de CA<input type="number" value="${+S.caExtra || 0}" onchange="S.caExtra=+this.value||0;render()"></label><label>PV máx. extra<input type="number" value="${+S.pvExtra || 0}" onchange="S.pvExtra=+this.value||0;render()"></label></div></div>`;
-  return h;
+  const pRes = res.length ? `<div class="box"><span class="lbl">Resistências</span><p>${res.join(", ")}</p></div>` : "";
+  const pAj = `<div class="box"><span class="lbl">Ajustes manuais</span><div class="row"><label>Bônus de CA<input type="number" value="${+S.caExtra || 0}" onchange="S.caExtra=+this.value||0;render()"></label><label>PV máx. extra<input type="number" value="${+S.pvExtra || 0}" onchange="S.pvExtra=+this.value||0;render()"></label></div></div>`;
+  return pAtq + pDest + pMorte + pRes + pAj + pCond.replace('<div class="box">', '<div class="box largo">');
 }
 function morteHtml() {
   const c = clsAtual();
@@ -188,23 +191,25 @@ function secaoMagiasExtras() {
 }
 function abaMagias() {
   const d = classeConj();
-  if (!d || !conjAtivo()) return `<div class="box"><p>${clsAtual() ? "Esta classe não conjura magias neste nível." : "Escolha uma classe."}</p></div>${secaoMagiasExtras()}`;
+  if (!d || !conjAtivo()) return `<div class="box"><p>${clsAtual() ? "Esta classe não conjura magias neste nível." : "Escolha uma classe."}</p></div>${boxRecursos()}${secaoMagiasExtras()}`;
   const max = slotsMaximos();
   const idx = (n) => window.SPELLS.findIndex((m) => m.n === n);
   const porNome = (n) => window.SPELLS.find((m) => m.n === n);
   const cant = S.mag.cant.map(porNome).filter(Boolean);
   const prep = S.mag.prep.map(porNome).filter(Boolean);
   const titulo = d.tipo === "pacto" ? "Magia de Pacto" : "Espaços de magia";
-  let h = `<div class="box conj-stats"><div><span class="lbl">Atributo</span><b>${ABN[d.atr]}</b></div><div><span class="lbl">CD</span><b>${conjCD()}</b></div><div><span class="lbl">Ataque</span><b>${fmt(conjAtaque())}</b></div><div><span class="lbl">Truques</span><b>${S.mag.cant.length}/${qtdTruques()}</b></div><div><span class="lbl">Preparadas</span><b>${S.mag.prep.length}/${qtdPreparadas()}</b></div></div>`;
-  h += `<div class="box"><span class="lbl">${titulo}</span>${max.map((q, i) => q > 0 ? `<div class="slot-linha"><span>${i + 1}º círculo</span>${bolhasSlot(i, q)}<small>${slotsRestantes(i)}/${q}</small></div>` : "").join("")}</div>`;
-  h += `<div class="box"><span class="lbl">Truques</span>${cant.map((m) => linhaMagia(m, `<button class="btn alt" onclick="conjurarMagia(${idx(m.n)})">Conjurar</button>`)).join("") || "<p>Nenhum truque escolhido.</p>"}<button class="btn alt" onclick="openModal('mag:0')">Escolher truques</button></div>`;
-  h += `<div class="box"><span class="lbl">Magias preparadas</span>${prep.sort((a, b) => a.lvl - b.lvl).map((m) => linhaMagia(m, `<button class="btn alt" onclick="conjurarMagia(${idx(m.n)})">Conjurar</button>${m.ritual && d.ritual ? `<button class="btn alt" onclick="conjurarGratis(${idx(m.n)})">Ritual</button>` : ""}`)).join("") || "<p>Nenhuma magia preparada.</p>"}<button class="btn alt" onclick="openModal('mag:prep')">Escolher magias preparadas</button>${d.grimorio ? `<button class="btn alt" onclick="openModal('mag:livro')">Grimório (${S.mag.livro.length}/${qtdGrimorio()})</button>` : ""}</div>`;
-  h += secaoMagiasExtras();
-  return h;
+  const pStats = `<div class="box conj-stats largo"><div><span class="lbl">Atributo</span><b>${ABN[d.atr]}</b></div><div><span class="lbl">CD</span><b>${conjCD()}</b></div><div><span class="lbl">Ataque</span><b>${fmt(conjAtaque())}</b></div><div><span class="lbl">Truques</span><b>${S.mag.cant.length}/${qtdTruques()}</b></div><div><span class="lbl">Preparadas</span><b>${S.mag.prep.length}/${qtdPreparadas()}</b></div></div>`;
+  const pSlots = `<div class="box"><span class="lbl">${titulo}</span>${max.map((q, i) => q > 0 ? `<div class="slot-linha"><span>${i + 1}º círculo</span>${bolhasSlot(i, q)}<small>${slotsRestantes(i)}/${q}</small></div>` : "").join("")}</div>`;
+  const pCant = `<div class="box"><span class="lbl">Truques</span>${cant.map((m) => linhaMagia(m, `<button class="btn alt" onclick="conjurarMagia(${idx(m.n)})">Conjurar</button>`)).join("") || "<p>Nenhum truque escolhido.</p>"}<button class="btn alt" onclick="openModal('mag:0')">Escolher truques</button></div>`;
+  const pPrep = `<div class="box"><span class="lbl">Magias preparadas</span>${prep.sort((a, b) => a.lvl - b.lvl).map((m) => linhaMagia(m, `<button class="btn alt" onclick="conjurarMagia(${idx(m.n)})">Conjurar</button>${m.ritual && d.ritual ? `<button class="btn alt" onclick="conjurarGratis(${idx(m.n)})">Ritual</button>` : ""}`)).join("") || "<p>Nenhuma magia preparada.</p>"}<button class="btn alt" onclick="openModal('mag:prep')">Escolher magias preparadas</button>${d.grimorio ? `<button class="btn alt" onclick="openModal('mag:livro')">Grimório (${S.mag.livro.length}/${qtdGrimorio()})</button>` : ""}</div>`;
+  const pExtra = secaoMagiasExtras();
+  return pStats + boxRecursos() + pSlots + pCant + pPrep + pExtra;
+}
+function boxRecursos() {
+  const res = recursosAtivos();
+  return `<div class="box"><span class="lbl">Recursos</span>${res.map((r) => `<div class="recurso"><div><b>${escHtml(r.n)}</b> <small>${r.origem} · ${r.rec === "L" && !r.recCurto ? "descanso longo" : r.rec === "C1" ? "1 por descanso curto, todos no longo" : r.rec === "C" || r.recCurto ? "descanso curto" : "descanso longo"}${r.nota ? " · " + escHtml(r.nota) : ""}</small></div>${r.max >= 99 ? "<b>Ilimitado</b>" : bolhasUso(r.id, r.max, usosGastos(r.id))}</div>`).join("") || "<p>Sem recursos controlados.</p>"}</div>`;
 }
 function abaCaracteristicas() {
-  const res = recursosAtivos();
-  let h = `<div class="box"><span class="lbl">Recursos</span>${res.map((r) => `<div class="recurso"><div><b>${escHtml(r.n)}</b> <small>${r.origem} · ${r.rec === "L" && !r.recCurto ? "descanso longo" : r.rec === "C1" ? "1 por descanso curto, todos no longo" : r.rec === "C" || r.recCurto ? "descanso curto" : "descanso longo"}${r.nota ? " · " + escHtml(r.nota) : ""}</small></div>${r.max >= 99 ? "<b>Ilimitado</b>" : bolhasUso(r.id, r.max, usosGastos(r.id))}</div>`).join("") || "<p>Sem recursos controlados.</p>"}</div>`;
   const esc = [];
   if (S.esc.ordem) esc.push("<p><b>" + RG.ORDEM[clsNome()].n + ":</b> " + S.esc.ordem + "</p>");
   if (S.esc.estilo) esc.push("<p><b>Estilo de luta:</b> " + escHtml(S.esc.estilo) + "</p>");
@@ -212,39 +217,42 @@ function abaCaracteristicas() {
   [["invocacoes", "Invocações", qtdInvocacoes()], ["metamagia", "Metamagia", qtdMetamagia()], ["manobras", "Manobras", qtdManobras()]].forEach((x) => {
     if (x[2]) esc.push(`<p><b>${x[1]} (${(S.esc[x[0]] || []).length}/${x[2]}):</b> ${(S.esc[x[0]] || []).map(escHtml).join(", ") || "—"} <button class="chip" onclick="openModal('esc:${x[0]}')">editar</button></p>`);
   });
-  if (esc.length) h += `<div class="box"><span class="lbl">Escolhas de classe</span>${esc.join("")}</div>`;
+  const pEsc = esc.length ? `<div class="box"><span class="lbl">Escolhas de classe</span>${esc.join("")}</div>` : "";
   const e = espDados();
-  if (e) h += `<div class="box f-features"><span class="lbl">Espécie: ${espNome()}</span>${e.v ? "<p>" + escHtml(e.v) + "</p>" : ""}${(e.escolhas || []).map((ch) => `<p><b>${escHtml(ch.n)}:</b> ${S.esc[ch.id] ? escHtml(S.esc[ch.id]) + (opcaoEspecie(ch.id) && opcaoEspecie(ch.id).d ? " — " + escHtml(opcaoEspecie(ch.id).d) : "") : "—"} <button class="chip" onclick="openModal('esc:sp_${ch.id}')">editar</button></p>`).join("")}${e.t.map((t) => `<p><b>${escHtml(t[0])}.</b> ${escHtml(t[1])}</p>`).join("")}</div>`;
-  else if (espNome()) h += `<div class="box f-features"><span class="lbl">Espécie: ${espNome()}</span><p>Características de espécies de outras fontes: consulte o livro correspondente.</p></div>`;
+  let pEsp = "";
+  if (e) pEsp = `<div class="box f-features"><span class="lbl">Espécie: ${espNome()}</span>${e.v ? "<p>" + escHtml(e.v) + "</p>" : ""}${(e.escolhas || []).map((ch) => `<p><b>${escHtml(ch.n)}:</b> ${S.esc[ch.id] ? escHtml(S.esc[ch.id]) + (opcaoEspecie(ch.id) && opcaoEspecie(ch.id).d ? " — " + escHtml(opcaoEspecie(ch.id).d) : "") : "—"} <button class="chip" onclick="openModal('esc:sp_${ch.id}')">editar</button></p>`).join("")}${e.t.map((t) => `<p><b>${escHtml(t[0])}.</b> ${escHtml(t[1])}</p>`).join("")}</div>`;
+  else if (espNome()) pEsp = `<div class="box f-features"><span class="lbl">Espécie: ${espNome()}</span><p>Características de espécies de outras fontes: consulte o livro correspondente.</p></div>`;
   const f = featuresAteNivel();
-  h += `<div class="box f-features"><span class="lbl">Características de classe${S.sub ? " e subclasse" : ""}</span>${f.length ? f.map((x) => `<p><b>Nv ${x.l} · ${escHtml(x.n)}</b>${x.fonte !== clsNome() ? " <small>(" + escHtml(x.fonte) + ")</small>" : ""} — ${escHtml(x.d)}${x.m ? ' <small class="meta">(' + escHtml(x.m) + ")</small>" : ""}</p>`).join("") : "<p>—</p>"}</div>`;
-  return h;
+  const pFeat = `<div class="box f-features f-multi largo"><span class="lbl">Características de classe${S.sub ? " e subclasse" : ""}</span>${f.length ? f.map((x) => `<p><b>Nv ${x.l} · ${escHtml(x.n)}</b>${x.fonte !== clsNome() ? " <small>(" + escHtml(x.fonte) + ")</small>" : ""} — ${escHtml(x.d)}${x.m ? ' <small class="meta">(' + escHtml(x.m) + ")</small>" : ""}</p>`).join("") : "<p>—</p>"}</div>`;
+  return pEsc + pEsp + abaTalentos() + pFeat;
 }
 function abaTalentos() {
   const lista = talentosAtivos();
-  let h = `<div class="box f-features"><span class="lbl">Talentos</span>${lista.map((t) => `<p><b>${escHtml(t.n)}</b> <small>(${escHtml(t.fonte)})</small> — ${escHtml(t.d)}</p>`).join("") || "<p>—</p>"}</div>`;
+  const pTal = `<div class="box f-features"><span class="lbl">Talentos</span>${lista.map((t) => `<p><b>${escHtml(t.n)}</b> <small>(${escHtml(t.fonte)})</small> — ${escHtml(t.d)}</p>`).join("") || "<p>—</p>"}</div>`;
+  let pIni = "";
   if (["Clérigo", "Druida", "Mago"].some((x) => temTalento("Iniciado em Magia (" + x + ")"))) {
     const ini = S.mag.iniciado, i = window.SPELLS.findIndex((m) => m.n === ini.mag);
     const usos = recursosAtivos().find((r) => r.id === "iniciado");
-    h += `<div class="box"><span class="lbl">Iniciado em Magia</span><p>Truques: ${ini.cant.join(", ") || "—"}</p><p>Magia: ${escHtml(ini.mag || "—")} ${i >= 0 && usos && usosRestantes(usos) > 0 ? `<button class="btn alt" onclick="ajustarUso('iniciado',1,1);conjurarGratis(${i})">Conjurar (grátis)</button>` : ""}</p><button class="btn alt" onclick="openModal('iniciado')">Escolher magias</button></div>`;
+    pIni = `<div class="box"><span class="lbl">Iniciado em Magia</span><p>Truques: ${ini.cant.join(", ") || "—"}</p><p>Magia: ${escHtml(ini.mag || "—")} ${i >= 0 && usos && usosRestantes(usos) > 0 ? `<button class="btn alt" onclick="ajustarUso('iniciado',1,1);conjurarGratis(${i})">Conjurar (grátis)</button>` : ""}</p><button class="btn alt" onclick="openModal('iniciado')">Escolher magias</button></div>`;
   }
   const h2 = Object.keys(S.asi).filter((l) => +l <= nivel()).sort((a, b) => a - b).map((l) => {
     const e = S.asi[l];
     return `<p><b>Nível ${l}:</b> ${e.t === "asi" ? Object.keys(e.a).map((a) => "+" + e.a[a] + " " + ABN[a]).join(", ") : escHtml(e.f) + (e.atr ? " (+1 " + ABN[e.atr] + ")" : "")}</p>`;
   }).join("");
-  h += `<div class="box"><span class="lbl">Aumentos de atributo</span>${h2 || "<p>Nenhum ainda.</p>"}</div>`;
-  return h;
+  const pAsi = `<div class="box"><span class="lbl">Aumentos de atributo</span>${h2 || "<p>Nenhum ainda.</p>"}</div>`;
+  return pTal + pIni + pAsi;
 }
-function campoPerfil(chave, rotulo, linhas) {
-  return `<label class="campo-perfil"><span class="lbl">${rotulo}</span><textarea rows="${linhas}" oninput="salvarCampoPerfil('${chave}',this.value)">${escHtml(S.perfil[chave] || "")}</textarea></label>`;
+function campoPerfil(chave, rotulo, linhas, larga) {
+  return `<label class="campo-perfil${larga ? " larga" : ""}"><span class="lbl">${rotulo}</span><textarea rows="${linhas}" oninput="salvarCampoPerfil('${chave}',this.value)">${escHtml(S.perfil[chave] || "")}</textarea></label>`;
 }
 function abaPerfil() {
-  return `<div class="box perfil">${campoPerfil("aparencia", "Aparência", 3)}${campoPerfil("tracos", "Traços de personalidade", 3)}${campoPerfil("ideais", "Ideais", 2)}${campoPerfil("vinculos", "Vínculos", 2)}${campoPerfil("defeitos", "Defeitos", 2)}${campoPerfil("historia", "História", 5)}${campoPerfil("notas", "Notas", 5)}<button class="btn alt" onclick="reiniciarFicha()">Apagar ficha</button></div>`;
+  return `<div class="box perfil">${campoPerfil("aparencia", "Aparência", 3, true)}${campoPerfil("tracos", "Traços de personalidade", 3)}${campoPerfil("ideais", "Ideais", 2)}${campoPerfil("vinculos", "Vínculos", 2)}${campoPerfil("defeitos", "Defeitos", 2)}${campoPerfil("historia", "História", 6, true)}${campoPerfil("notas", "Notas", 5, true)}<button class="btn alt" onclick="reiniciarFicha()">Apagar ficha</button></div>`;
 }
 function barraAbas() {
   return `<div class="f-abas">${ABAS.map((x) => `<button class="${S.aba === x[0] ? "on" : ""}" onclick="S.aba='${x[0]}';render()">${x[1]}</button>`).join("")}</div>`;
 }
 function renderCharacterPage() {
+  if (S.aba === "talentos") S.aba = "caracteristicas";
   const dado = '<button class="sortear-dado" onclick="rand()" title="Sortear personagem" aria-label="Sortear personagem">🎲</button>';
   document.getElementById("app").innerHTML = `<div class="ficha-acoes">${barraAbas()}${dado}</div>` + vFicha();
   if (S.aba === "inventario") montarInventarioNaFicha();
