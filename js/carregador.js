@@ -80,6 +80,7 @@
       "js/sistemas/mapa/interacao-com-estruturas.js",
       "js/sistemas/mapa/detalhes-e-camera.js",
       "js/sistemas/mapa/viagem-no-mundo.js",
+      "js/sistemas/mapa/texturas-de-estruturas.js",
       "js/sistemas/mapa/desenho-do-mapa.js",
       "js/sistemas/mapa/visibilidade-e-tamanho-da-grade.js",
       "js/sistemas/mapa/portais.js",

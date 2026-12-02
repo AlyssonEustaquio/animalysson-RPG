@@ -34,7 +34,7 @@ function openStructureEditor(edge) {
     ];
     var STRUCT = ["material", "ac", "hp", "maxHp", "threshold"];
     var KIND_FIELDS = {
-      muro: ["ac", "hp", "maxHp", "threshold"],
+      muro: ["material", "ac", "hp", "maxHp", "threshold"],
       porta: STRUCT.concat(["open"]),
       secretDoor: STRUCT.concat(["dcDetection", "dcMechanism", "mechanismHint", "detected", "mechanismKnown", "open"]),
       secretWall: STRUCT.concat(["dcDetection", "dcMechanism", "mechanismHint", "detected", "mechanismKnown", "open"]),
@@ -99,7 +99,7 @@ function openStructureEditor(edge) {
       return input;
     }
     var kind = field(isDoor ? "Tipo da porta" : "Tipo do muro", "kind", initialKind, "select");
-    var material = field("Material", "material", oldMeta.material || "pedra", "select");
+    var material = field("Material", "material", oldMeta.material || (isDoor ? "madeira" : "pedra"), "select");
     var ac = field("Classe de Armadura (CA)", "ac", oldMeta.ac == null ? 17 : oldMeta.ac, "number");
     var hp = field("Pontos de Vida (PV)", "hp", oldMeta.hp == null ? 27 : oldMeta.hp, "number");
     var maxHp = field("PV máximo", "maxHp", oldMeta.maxHp == null ? oldMeta.hp == null ? 27 : oldMeta.hp : oldMeta.maxHp, "number");
@@ -187,7 +187,6 @@ function openStructureEditor(edge) {
       m.locked = k === "lockedDoor" || k === "jammedDoor";
       var isOpen = !!m.open;
       var vals = { muro: EDGE_MURO, porta: isOpen ? EDGE_DOOR_O : EDGE_DOOR_C, secretWall: EDGE_SECRET_WALL, secretDoor: isOpen ? EDGE_SECRET_DOOR_O : EDGE_SECRET_DOOR_C, lockedDoor: EDGE_LOCKED_DOOR, jammedDoor: EDGE_JAMMED_DOOR, illusionWall: EDGE_ILLUSION_WALL, forceWall: EDGE_FORCE_WALL, magicWall: EDGE_MAGIC_WALL };
-      if (k === "muro") m.material = "pedra";
       if (k === "illusionWall") {
         m.material = "illusion";
         m.hp = null;

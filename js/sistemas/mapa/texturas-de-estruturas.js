@@ -1,0 +1,400 @@
+var STRUCT_TILE = 64;
+var STRUCT_DOOR_MS = 420;
+var structTileCache = {};
+var structPatternCache = { ctx: null, items: {} };
+var structAnim = { owner: null, items: {} };
+var structAnimPending = false;
+var structAnimRaf = 0;
+function structRandom(seed) {
+  var a = seed >>> 0;
+  return function() {
+    a = a + 0x6D2B79F5 >>> 0;
+    var t = a;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function structShade(hex, amount) {
+  var n = parseInt(hex.slice(1), 16);
+  var r = Math.max(0, Math.min(255, (n >> 16) + amount));
+  var g = Math.max(0, Math.min(255, (n >> 8 & 255) + amount));
+  var b = Math.max(0, Math.min(255, (n & 255) + amount));
+  return "rgb(" + r + "," + g + "," + b + ")";
+}
+function structMaterialKey(material, fallback) {
+  var known = { madeira: 1, pedra: 1, ferro: 1, mithral: 1, adamantina: 1, pedraMagica: 1 };
+  return known[material] ? material : fallback;
+}
+function structMakeTile(material) {
+  var size = STRUCT_TILE;
+  var canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  var c = canvas.getContext("2d");
+  var rnd = structRandom(material.split("").reduce(function(n, ch) { return n * 31 + ch.charCodeAt(0); }, 7));
+  var i, x, y;
+  if (material === "madeira") {
+    var tones = ["#8a5a36", "#7d4f2e", "#946239", "#84552f"];
+    for (i = 0; i < 4; i++) {
+      y = i * 16;
+      c.fillStyle = tones[i];
+      c.fillRect(0, y, size, 16);
+      for (x = 0; x < 9; x++) {
+        c.strokeStyle = "rgba(55,30,12," + (0.14 + rnd() * 0.2) + ")";
+        c.lineWidth = 1;
+        c.beginPath();
+        var gy = y + 2 + rnd() * 12;
+        c.moveTo(0, gy);
+        c.bezierCurveTo(size * 0.3, gy + (rnd() - 0.5) * 4, size * 0.7, gy + (rnd() - 0.5) * 4, size, gy + (rnd() - 0.5) * 2);
+        c.stroke();
+      }
+      c.fillStyle = "rgba(255,225,170,0.12)";
+      c.fillRect(0, y + 1, size, 2);
+      c.fillStyle = "rgba(25,12,4,0.65)";
+      c.fillRect(0, y + 15, size, 1.5);
+      c.fillStyle = "rgba(30,20,12,0.7)";
+      c.beginPath();
+      c.arc(4, y + 8, 1.2, 0, Math.PI * 2);
+      c.arc(size - 4, y + 8, 1.2, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else if (material === "ferro") {
+    c.fillStyle = "#5f666f";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 4; i++) {
+      var px = i % 2 * 32, py = Math.floor(i / 2) * 32;
+      var g = c.createLinearGradient(px, py, px + 32, py + 32);
+      g.addColorStop(0, "#7d848e");
+      g.addColorStop(1, "#4d535b");
+      c.fillStyle = g;
+      c.fillRect(px + 1, py + 1, 30, 30);
+      c.strokeStyle = "rgba(15,18,22,0.85)";
+      c.lineWidth = 1.5;
+      c.strokeRect(px + 0.75, py + 0.75, 30.5, 30.5);
+      c.fillStyle = "rgba(255,255,255,0.18)";
+      c.fillRect(px + 2, py + 2, 28, 1.5);
+      [[5, 5], [27, 5], [5, 27], [27, 27]].forEach(function(r) {
+        c.fillStyle = "#2f343a";
+        c.beginPath();
+        c.arc(px + r[0], py + r[1], 2, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "rgba(255,255,255,0.45)";
+        c.beginPath();
+        c.arc(px + r[0] - 0.6, py + r[1] - 0.6, 0.8, 0, Math.PI * 2);
+        c.fill();
+      });
+    }
+    for (i = 0; i < 70; i++) {
+      c.strokeStyle = "rgba(" + (rnd() > 0.5 ? "255,255,255" : "0,0,0") + "," + (0.04 + rnd() * 0.07) + ")";
+      c.lineWidth = 1;
+      y = rnd() * size;
+      c.beginPath();
+      c.moveTo(rnd() * 20, y);
+      c.lineTo(size - rnd() * 20, y);
+      c.stroke();
+    }
+  } else if (material === "mithral") {
+    var mg = c.createLinearGradient(0, 0, size, size);
+    mg.addColorStop(0, "#9cc0d6");
+    mg.addColorStop(0.5, "#d6ecf7");
+    mg.addColorStop(1, "#8db3ca");
+    c.fillStyle = mg;
+    c.fillRect(0, 0, size, size);
+    for (i = -2; i < 6; i++) {
+      c.fillStyle = "rgba(255,255,255," + (0.12 + (i % 2 ? 0.08 : 0)) + ")";
+      c.beginPath();
+      c.moveTo(i * 16, 0);
+      c.lineTo(i * 16 + 10, 0);
+      c.lineTo(i * 16 - 20, size);
+      c.lineTo(i * 16 - 30, size);
+      c.closePath();
+      c.fill();
+    }
+    c.strokeStyle = "rgba(60,100,130,0.55)";
+    c.lineWidth = 1.2;
+    for (i = 0; i < 4; i++) {
+      c.strokeRect(2 + i * 0.001, 2 + i * 16, size - 4, 14);
+    }
+    c.fillStyle = "rgba(255,255,255,0.8)";
+    for (i = 0; i < 14; i++) {
+      c.beginPath();
+      c.arc(rnd() * size, rnd() * size, 0.7 + rnd() * 0.9, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else if (material === "adamantina") {
+    c.fillStyle = "#2b2838";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 9; i++) {
+      var ax = rnd() * size, ay = rnd() * size, aw = 12 + rnd() * 18;
+      c.fillStyle = "rgba(" + (80 + rnd() * 40 | 0) + "," + (70 + rnd() * 30 | 0) + "," + (120 + rnd() * 60 | 0) + ",0.38)";
+      c.beginPath();
+      c.moveTo(ax, ay);
+      c.lineTo(ax + aw, ay + aw * 0.3);
+      c.lineTo(ax + aw * 0.6, ay + aw);
+      c.lineTo(ax - aw * 0.2, ay + aw * 0.7);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = "rgba(210,190,255,0.32)";
+      c.lineWidth = 1;
+      c.stroke();
+    }
+    c.fillStyle = "rgba(255,235,160,0.9)";
+    for (i = 0; i < 16; i++) {
+      c.beginPath();
+      c.arc(rnd() * size, rnd() * size, 0.6 + rnd() * 0.9, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else {
+    var magic = material === "pedraMagica";
+    var rows = [0, 16, 32, 48];
+    rows.forEach(function(ry, r) {
+      var offset = r % 2 ? 0 : -12, bx = offset;
+      while (bx < size) {
+        var bw = 22 + rnd() * 12;
+        var tone = 118 + (rnd() * 34 | 0);
+        c.fillStyle = "rgb(" + (tone - (magic ? 8 : 0)) + "," + (tone - 2 - (magic ? 6 : 0)) + "," + (tone - 10 + (magic ? 22 : 0)) + ")";
+        c.fillRect(bx, ry, bw, 16);
+        c.fillStyle = "rgba(255,255,255,0.10)";
+        c.fillRect(bx + 1, ry + 1, bw - 2, 2);
+        c.fillStyle = "rgba(0,0,0,0.12)";
+        c.fillRect(bx + 1, ry + 12, bw - 2, 3);
+        c.strokeStyle = "rgba(30,28,26,0.85)";
+        c.lineWidth = 1.5;
+        c.strokeRect(bx + 0.5, ry + 0.5, bw, 16);
+        bx += bw;
+      }
+    });
+    for (i = 0; i < 90; i++) {
+      c.fillStyle = "rgba(" + (rnd() > 0.5 ? "255,255,255" : "0,0,0") + "," + (0.05 + rnd() * 0.1) + ")";
+      c.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 1.5, 1);
+    }
+    if (magic) {
+      c.strokeStyle = "rgba(188,140,255,0.9)";
+      c.shadowColor = "rgba(170,110,255,0.9)";
+      c.shadowBlur = 4;
+      c.lineWidth = 1.4;
+      for (i = 0; i < 5; i++) {
+        var sx = rnd() * size, sy = rnd() * size;
+        c.beginPath();
+        c.moveTo(sx, sy);
+        c.lineTo(sx + (rnd() - 0.5) * 22, sy + (rnd() - 0.5) * 22);
+        c.lineTo(sx + (rnd() - 0.5) * 30, sy + (rnd() - 0.5) * 30);
+        c.stroke();
+      }
+      c.shadowBlur = 0;
+    }
+  }
+  return canvas;
+}
+function structTile(material) {
+  if (!structTileCache[material]) structTileCache[material] = structMakeTile(material);
+  return structTileCache[material];
+}
+function structPattern(material) {
+  if (structPatternCache.ctx !== cx) structPatternCache = { ctx: cx, items: {} };
+  if (!structPatternCache.items[material]) {
+    var pattern = cx.createPattern(structTile(material), "repeat");
+    if (pattern && pattern.setTransform && typeof DOMMatrix === "function") pattern.setTransform(new DOMMatrix().scale(CELL / STRUCT_TILE));
+    structPatternCache.items[material] = pattern;
+  }
+  return structPatternCache.items[material];
+}
+function structMaterialForEdge(val, meta) {
+  if (val === EDGE_MAGIC_WALL) return "pedraMagica";
+  var isDoorVal = isDoorEdge(val);
+  return structMaterialKey(meta && meta.material, isDoorVal ? "madeira" : "pedra");
+}
+function structAnimKey(edge, index) {
+  if (edge.custom) return "c:" + (edge.custom.id || index);
+  return edge.dir === "h" ? "h:" + edge.x + ":" + edge.yEdge : "v:" + edge.xEdge + ":" + edge.y;
+}
+function structProgressNow(item, now) {
+  var t = Math.min(1, Math.max(0, (now - item.t0) / STRUCT_DOOR_MS));
+  var e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  return item.from + (item.to - item.from) * e;
+}
+function structDoorProgress(key, open) {
+  var now = typeof performance !== "undefined" ? performance.now() : Date.now();
+  if (structAnim.owner !== state) structAnim = { owner: state, items: {} };
+  var item = structAnim.items[key];
+  if (!item) item = structAnim.items[key] = { open: open, from: open ? 1 : 0, to: open ? 1 : 0, t0: now - STRUCT_DOOR_MS * 10 };
+  if (item.open !== open) {
+    item.from = structProgressNow(item, now);
+    item.to = open ? 1 : 0;
+    item.t0 = now;
+    item.open = open;
+  }
+  if (now - item.t0 < STRUCT_DOOR_MS) structAnimPending = true;
+  return structProgressNow(item, now);
+}
+function structScheduleAnim() {
+  if (!structAnimPending || structAnimRaf || typeof requestAnimationFrame !== "function") return;
+  structAnimRaf = requestAnimationFrame(function() {
+    structAnimRaf = 0;
+    draw();
+  });
+}
+function structBeginFrame() {
+  structAnimPending = false;
+}
+function structFillBar(len, thick, material, glow) {
+  cx.save();
+  if (glow) {
+    cx.shadowColor = glow;
+    cx.shadowBlur = 8 / zoom;
+  }
+  cx.fillStyle = structPattern(material) || "#777";
+  cx.fillRect(0, -thick / 2, len, thick);
+  cx.restore();
+  cx.fillStyle = "rgba(255,255,255,0.16)";
+  cx.fillRect(0, -thick / 2, len, Math.max(0.8, thick * 0.12));
+  cx.fillStyle = "rgba(0,0,0,0.28)";
+  cx.fillRect(0, thick / 2 - Math.max(0.8, thick * 0.14), len, Math.max(0.8, thick * 0.14));
+  cx.strokeStyle = "rgba(10,8,6,0.9)";
+  cx.lineWidth = Math.max(0.8, 1.3 / zoom);
+  cx.strokeRect(0, -thick / 2, len, thick);
+}
+function structDrawPost(x, y, size, material) {
+  cx.save();
+  cx.translate(x, y);
+  cx.fillStyle = structPattern(structMaterialKey(material, "pedra")) || "#777";
+  cx.fillRect(-size / 2, -size / 2, size, size);
+  cx.strokeStyle = "rgba(10,8,6,0.9)";
+  cx.lineWidth = Math.max(0.8, 1.3 / zoom);
+  cx.strokeRect(-size / 2, -size / 2, size, size);
+  cx.restore();
+}
+function drawStructureSegment(a, b, val, meta, opened, key) {
+  meta = meta || {};
+  var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 0.5) return;
+  var angle = Math.atan2(dy, dx);
+  var material = structMaterialForEdge(val, meta);
+  var door = isDoorEdge(val);
+  var wallThick = CELL * 0.2, doorThick = CELL * 0.14;
+  var glow = val === EDGE_MAGIC_WALL ? "rgba(170,110,255,0.95)" : null;
+  cx.save();
+  cx.translate(a.x, a.y);
+  cx.rotate(angle);
+  if (!door) {
+    structFillBar(len, wallThick, material, glow);
+    cx.restore();
+    return;
+  }
+  var progress = structDoorProgress(key, opened);
+  cx.restore();
+  structDrawPost(a.x, a.y, wallThick * 1.25, "pedra");
+  structDrawPost(b.x, b.y, wallThick * 1.25, "pedra");
+  cx.save();
+  cx.translate(a.x, a.y);
+  cx.rotate(angle);
+  var leaf = len - wallThick * 0.9;
+  var swing = progress * Math.PI / 2;
+  cx.globalAlpha = 1;
+  if (progress > 0.02) {
+    cx.fillStyle = "rgba(0,0,0,0.22)";
+    cx.fillRect(wallThick * 0.6, -doorThick / 2, leaf, doorThick);
+  }
+  cx.translate(wallThick * 0.45, 0);
+  cx.rotate(swing);
+  structFillBar(leaf, doorThick, material, null);
+  var tone = meta.kind === "lockedDoor" || val === EDGE_LOCKED_DOOR ? "#64b5f6" : meta.kind === "jammedDoor" || val === EDGE_JAMMED_DOOR ? "#ffb74d" : val === EDGE_SECRET_DOOR_C || val === EDGE_SECRET_DOOR_O ? "#ba68c8" : null;
+  if (tone) {
+    cx.strokeStyle = tone;
+    cx.lineWidth = Math.max(1.2, 2 / zoom);
+    cx.strokeRect(0, -doorThick / 2, leaf, doorThick);
+  }
+  cx.fillStyle = material === "madeira" ? "#d9b45a" : "#e8e8ee";
+  cx.strokeStyle = "rgba(0,0,0,0.7)";
+  cx.lineWidth = Math.max(0.6, 1 / zoom);
+  cx.beginPath();
+  cx.arc(leaf * 0.82, 0, doorThick * 0.2, 0, Math.PI * 2);
+  cx.fill();
+  cx.stroke();
+  cx.fillStyle = "rgba(20,14,8,0.85)";
+  cx.fillRect(leaf * 0.04, -doorThick * 0.5, Math.max(1, leaf * 0.05), doorThick);
+  cx.restore();
+  var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  if (val === EDGE_LOCKED_DOOR && !opened) {
+    cx.save();
+    cx.fillStyle = "#e3f2fd";
+    cx.font = "bold " + 10 / zoom + "px sans-serif";
+    cx.textAlign = "center";
+    cx.fillText("🔒", mx, my - 7 / zoom);
+    cx.restore();
+  }
+  if ((val === EDGE_SECRET_DOOR_C || val === EDGE_SECRET_DOOR_O) && meta.detected) {
+    cx.save();
+    cx.fillStyle = "#f3e5f5";
+    cx.font = "bold " + 9 / zoom + "px sans-serif";
+    cx.textAlign = "center";
+    cx.fillText("✦", mx, my - 7 / zoom);
+    cx.restore();
+  }
+}
+function drawTexturedCellWalls(bounds) {
+  var wallsArr = state.walls, metaArr = state.wallMeta || [];
+  var last = null;
+  for (var y = bounds.y0; y <= bounds.y1; y++) for (var x = bounds.x0; x <= bounds.x1; x++) {
+    var i = idx(x, y);
+    if (!wallsArr[i]) continue;
+    var material = structMaterialKey(metaArr[i] && metaArr[i].material, "pedra");
+    if (material !== last) {
+      cx.fillStyle = structPattern(material) || "#777";
+      last = material;
+    }
+    cx.fillRect(x * CELL, y * CELL, CELL + 0.5, CELL + 0.5);
+  }
+  var edge = Math.max(1.2, CELL * 0.07);
+  for (var yy = bounds.y0; yy <= bounds.y1; yy++) for (var xx = bounds.x0; xx <= bounds.x1; xx++) {
+    if (!wallsArr[idx(xx, yy)]) continue;
+    var px = xx * CELL, py = yy * CELL;
+    if (yy === 0 || !wallsArr[idx(xx, yy - 1)]) {
+      cx.fillStyle = "rgba(255,255,255,0.22)";
+      cx.fillRect(px, py, CELL, edge);
+    }
+    if (xx === 0 || !wallsArr[idx(xx - 1, yy)]) {
+      cx.fillStyle = "rgba(255,255,255,0.14)";
+      cx.fillRect(px, py, edge, CELL);
+    }
+    if (yy >= ROWS - 1 || !wallsArr[idx(xx, yy + 1)]) {
+      cx.fillStyle = "rgba(0,0,0,0.38)";
+      cx.fillRect(px, py + CELL - edge, CELL, edge);
+    }
+    if (xx >= COLS - 1 || !wallsArr[idx(xx + 1, yy)]) {
+      cx.fillStyle = "rgba(0,0,0,0.3)";
+      cx.fillRect(px + CELL - edge, py, edge, CELL);
+    }
+    var outline = false;
+    if (yy === 0 || !wallsArr[idx(xx, yy - 1)] || yy >= ROWS - 1 || !wallsArr[idx(xx, yy + 1)] || xx === 0 || !wallsArr[idx(xx - 1, yy)] || xx >= COLS - 1 || !wallsArr[idx(xx + 1, yy)]) outline = true;
+    if (outline) {
+      cx.strokeStyle = "rgba(10,8,6,0.75)";
+      cx.lineWidth = Math.max(0.8, 1.2 / zoom);
+      if (yy === 0 || !wallsArr[idx(xx, yy - 1)]) {
+        cx.beginPath();
+        cx.moveTo(px, py);
+        cx.lineTo(px + CELL, py);
+        cx.stroke();
+      }
+      if (yy >= ROWS - 1 || !wallsArr[idx(xx, yy + 1)]) {
+        cx.beginPath();
+        cx.moveTo(px, py + CELL);
+        cx.lineTo(px + CELL, py + CELL);
+        cx.stroke();
+      }
+      if (xx === 0 || !wallsArr[idx(xx - 1, yy)]) {
+        cx.beginPath();
+        cx.moveTo(px, py);
+        cx.lineTo(px, py + CELL);
+        cx.stroke();
+      }
+      if (xx >= COLS - 1 || !wallsArr[idx(xx + 1, yy)]) {
+        cx.beginPath();
+        cx.moveTo(px + CELL, py);
+        cx.lineTo(px + CELL, py + CELL);
+        cx.stroke();
+      }
+    }
+  }
+}

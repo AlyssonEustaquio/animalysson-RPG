@@ -116,10 +116,7 @@ function draw() {
         cx.fillStyle = "rgba(180, 40, 40, 0.45)";
         cx.fill();
       } else {
-        cx.fillStyle = "rgba(180, 40, 40, 0.45)";
-        for (var y = wallBounds.y0; y <= wallBounds.y1; y++) for (var x = wallBounds.x0; x <= wallBounds.x1; x++) {
-          if (state.walls[idx(x, y)]) cx.fillRect(x * CELL, y * CELL, CELL + 0.5, CELL + 0.5);
-        }
+        drawTexturedCellWalls(wallBounds);
       }
     }
     if (showWalls && !isHexMap()) {
@@ -214,11 +211,12 @@ function draw() {
     updateDetailPanel();
   }
 function drawEdges() {
+    structBeginFrame();
     var lw = Math.max(2.5, 3.5 / zoom);
     function drawOne(edge, val) {
       if (val === EDGE_NONE || edgeIsHidden(edge, val)) return;
       var meta = getEdgeMeta(edge) || {};
-      if (appMode === "player" && (val === EDGE_MURO || val === EDGE_ILLUSION_WALL && !meta.detected)) return;
+      if (appMode === "player" && val === EDGE_ILLUSION_WALL && !meta.detected) return;
       if (val === EDGE_SECRET_WALL && meta.open) return;
       var a, b;
       if (edge.dir === "h") {
@@ -230,6 +228,10 @@ function drawEdges() {
       }
       var isDoor = isDoorEdge(val);
       var opened = val === EDGE_DOOR_O || val === EDGE_SECRET_DOOR_O || !!meta.open;
+      if (val === EDGE_MURO || isDoor || val === EDGE_MAGIC_WALL) {
+        drawStructureSegment(a, b, val, meta, opened, structAnimKey(edge));
+        return;
+      }
       var color = "#c62828", width = lw, dash = [];
       if (val === EDGE_SECRET_WALL) {
         color = "#ab47bc";
@@ -297,15 +299,19 @@ function drawEdges() {
       for (var xe = viewport.x0; xe <= Math.min(COLS, viewport.x1 + 1); xe++) drawOne({ dir: "v", xEdge: xe, y }, getV(xe, y));
     var visibleLeft = viewport.x0 * CELL, visibleTop = viewport.y0 * CELL;
     var visibleRight = (viewport.x1 + 1) * CELL, visibleBottom = (viewport.y1 + 1) * CELL;
-    (state.customEdges || []).forEach(function(item) {
+    (state.customEdges || []).forEach(function(item, itemIndex) {
       var minX = Math.min(Number(item.x1), Number(item.x2)), maxX = Math.max(Number(item.x1), Number(item.x2));
       var minY = Math.min(Number(item.y1), Number(item.y2)), maxY = Math.max(Number(item.y1), Number(item.y2));
       if (maxX < visibleLeft || minX > visibleRight || maxY < visibleTop || minY > visibleBottom) return;
       var val = item.val, meta = item.meta || {};
       if (!val || edgeIsHidden({ custom: item }, val)) return;
       if (val === EDGE_SECRET_WALL && meta.open) return;
-      if (appMode === "player" && (val === EDGE_MURO || val === EDGE_ILLUSION_WALL && !meta.detected)) return;
+      if (appMode === "player" && val === EDGE_ILLUSION_WALL && !meta.detected) return;
       var isDoor = isDoorEdge(val), opened = val === EDGE_DOOR_O || val === EDGE_SECRET_DOOR_O || !!meta.open;
+      if (val === EDGE_MURO || isDoor || val === EDGE_MAGIC_WALL) {
+        drawStructureSegment({ x: Number(item.x1), y: Number(item.y1) }, { x: Number(item.x2), y: Number(item.y2) }, val, meta, opened, structAnimKey({ custom: item }, itemIndex));
+        return;
+      }
       var color = val === EDGE_MURO ? "#c62828" : val === EDGE_SECRET_WALL ? "#ab47bc" : val === EDGE_SECRET_DOOR_C || val === EDGE_SECRET_DOOR_O ? "#8e24aa" : val === EDGE_LOCKED_DOOR ? "#42a5f5" : val === EDGE_JAMMED_DOOR ? "#ff8f00" : val === EDGE_ILLUSION_WALL ? "#26c6da" : val === EDGE_FORCE_WALL ? "#80deea" : val === EDGE_MAGIC_WALL ? "#7e57c2" : opened ? "rgba(141,110,99,0.45)" : "#8d6e63";
       cx.save();
       cx.strokeStyle = color;
@@ -324,4 +330,5 @@ function drawEdges() {
       }
       cx.restore();
     });
+    structScheduleAnim();
   }
