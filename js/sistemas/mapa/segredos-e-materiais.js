@@ -4,7 +4,30 @@ var OBJECT_MATERIALS = {
     ferro: { label: "Ferro/aço", ac: 19, hp: 27, threshold: 10, immune: ["psíquico", "venenoso"] },
     mithral: { label: "Mithral", ac: 21, hp: 36, threshold: 15, immune: ["psíquico", "venenoso"], needsMagic: true },
     adamantina: { label: "Adamantina", ac: 23, hp: 45, threshold: 15, immune: ["psíquico", "venenoso"], needsMagic: true },
-    pedraMagica: { label: "Pedra mágica", ac: 15, hp: 30, threshold: 10, immune: ["psíquico", "venenoso"] }
+    pedraMagica: { label: "Pedra mágica", ac: 15, hp: 30, threshold: 10, immune: ["psíquico", "venenoso"] },
+    terra: { label: "Terra", ac: 11, hp: 18, threshold: 0 },
+    lama: { label: "Lama", ac: 9, hp: 9, threshold: 0 },
+    areia: { label: "Areia", ac: 10, hp: 12, threshold: 0 },
+    agua: { label: "Água", ac: 8, hp: 6, threshold: 0, immune: ["venenoso"] },
+    gelo: { label: "Gelo", ac: 13, hp: 18, threshold: 0, vulnerableFire: true },
+    neve: { label: "Neve", ac: 9, hp: 6, threshold: 0, vulnerableFire: true },
+    vidro: { label: "Vidro", ac: 13, hp: 9, threshold: 0, immune: ["psíquico", "venenoso"] },
+    cristal: { label: "Cristal", ac: 15, hp: 18, threshold: 5, immune: ["psíquico", "venenoso"] },
+    tijolo: { label: "Tijolo", ac: 16, hp: 24, threshold: 5, immune: ["psíquico", "venenoso"] },
+    marmore: { label: "Mármore", ac: 17, hp: 30, threshold: 10, immune: ["psíquico", "venenoso"] },
+    obsidiana: { label: "Obsidiana", ac: 18, hp: 30, threshold: 10, immune: ["psíquico", "venenoso"] },
+    rocha: { label: "Rocha bruta", ac: 17, hp: 30, threshold: 10, immune: ["psíquico", "venenoso"] },
+    bronze: { label: "Bronze", ac: 18, hp: 24, threshold: 10, immune: ["psíquico", "venenoso"] },
+    ouro: { label: "Ouro", ac: 15, hp: 20, threshold: 5, immune: ["psíquico", "venenoso"] },
+    prata: { label: "Prata", ac: 16, hp: 22, threshold: 5, immune: ["psíquico", "venenoso"] },
+    ferrugem: { label: "Metal enferrujado", ac: 16, hp: 20, threshold: 5, immune: ["psíquico", "venenoso"] },
+    osso: { label: "Osso", ac: 15, hp: 18, threshold: 0 },
+    couro: { label: "Couro", ac: 11, hp: 9, threshold: 0, vulnerableFire: true },
+    tecido: { label: "Tecido/lona", ac: 11, hp: 6, threshold: 0, vulnerableFire: true },
+    palha: { label: "Palha", ac: 9, hp: 6, threshold: 0, vulnerableFire: true },
+    vegetacao: { label: "Vegetação/sebe", ac: 11, hp: 15, threshold: 0, vulnerableFire: true },
+    carne: { label: "Carne/tecido vivo", ac: 10, hp: 15, threshold: 0 },
+    lava: { label: "Lava/magma", ac: 17, hp: 40, threshold: 10, immune: ["fogo", "psíquico", "venenoso"] }
   };
 function numberPrompt(label, fallback, min, max) {
     var raw = appPromptMessage("msg013", label, String(fallback));
@@ -17,11 +40,17 @@ function numberPrompt(label, fallback, min, max) {
     return Math.round(n);
   }
 function materialPrompt(defaultMaterial) {
-    var choices = "Material:\n1. Madeira\n2. Pedra\n3. Ferro/aço\n4. Mithral\n5. Adamantina\n6. Pedra mágica";
-    var initial = defaultMaterial === "pedra" ? "2" : defaultMaterial === "ferro" ? "3" : "1";
+    var keys = Object.keys(OBJECT_MATERIALS);
+    var choices = "Material:\n" + keys.map(function(k, i) { return (i + 1) + ". " + OBJECT_MATERIALS[k].label; }).join("\n");
+    var found = keys.indexOf(defaultMaterial);
+    var initial = String(found >= 0 ? found + 1 : 1);
     var raw = appPromptMessage("msg015", choices, initial);
     if (raw == null) return null;
-    return { "1": "madeira", "2": "pedra", "3": "ferro", "4": "mithral", "5": "adamantina", "6": "pedraMagica" }[String(raw).trim()] || null;
+    var typed = String(raw).trim();
+    var number = Number(typed);
+    if (isFinite(number) && number >= 1 && number <= keys.length) return keys[Math.round(number) - 1];
+    var byName = keys.filter(function(k) { return OBJECT_MATERIALS[k].label.toLowerCase() === typed.toLowerCase() || k.toLowerCase() === typed.toLowerCase(); })[0];
+    return byName || null;
   }
 function makeStructureMeta(material, kind, multiplier) {
     var base = OBJECT_MATERIALS[material] || OBJECT_MATERIALS.madeira;

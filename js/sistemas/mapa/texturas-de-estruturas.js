@@ -25,8 +25,370 @@ function structShade(hex, amount) {
   return "rgb(" + r + "," + g + "," + b + ")";
 }
 function structMaterialKey(material, fallback) {
-  var known = { madeira: 1, pedra: 1, ferro: 1, mithral: 1, adamantina: 1, pedraMagica: 1 };
+  var known = typeof OBJECT_MATERIALS === "object" ? OBJECT_MATERIALS : { madeira: 1, pedra: 1, ferro: 1, mithral: 1, adamantina: 1, pedraMagica: 1 };
   return known[material] ? material : fallback;
+}
+function structSpeckle(c, rnd, size, count, maxSize, palette) {
+  for (var i = 0; i < count; i++) {
+    c.fillStyle = palette[Math.floor(rnd() * palette.length)];
+    c.fillRect(rnd() * size, rnd() * size, 1 + rnd() * maxSize, 1 + rnd() * maxSize);
+  }
+}
+function structBlob(c, x, y, rx, ry, color) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  c.fill();
+}
+function structMakeTileExtra(material, c, rnd, size) {
+  var i, x, y;
+  if (material === "terra" || material === "lama") {
+    var mud = material === "lama";
+    c.fillStyle = mud ? "#4b3a29" : "#6e5236";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 18; i++) structBlob(c, rnd() * size, rnd() * size, 5 + rnd() * 9, 3 + rnd() * 6, mud ? "rgba(30,22,14,0.35)" : "rgba(60,38,22,0.32)");
+    structSpeckle(c, rnd, size, 220, 2, mud ? ["#5a4733", "#3a2c1d", "#2c2116"] : ["#8a6a47", "#5a4128", "#7c5d3d", "#4a3420"]);
+    if (mud) {
+      for (i = 0; i < 9; i++) structBlob(c, rnd() * size, rnd() * size, 3 + rnd() * 5, 1.5 + rnd() * 2.5, "rgba(190,170,140,0.35)");
+    } else {
+      for (i = 0; i < 12; i++) structBlob(c, rnd() * size, rnd() * size, 1.5 + rnd() * 2.5, 1 + rnd() * 1.8, "rgba(150,140,125,0.85)");
+    }
+    return true;
+  }
+  if (material === "areia") {
+    c.fillStyle = "#d8c18c";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 9; i++) {
+      c.strokeStyle = "rgba(160,125,70," + (0.18 + rnd() * 0.15) + ")";
+      c.lineWidth = 1;
+      y = i * 7 + rnd() * 4;
+      c.beginPath();
+      c.moveTo(0, y);
+      for (x = 0; x <= size; x += 8) c.lineTo(x, y + Math.sin(x / 10 + i) * 2);
+      c.stroke();
+    }
+    structSpeckle(c, rnd, size, 320, 1, ["#e8d6a6", "#bfa56c", "#f2e4bd", "#a98f58"]);
+    return true;
+  }
+  if (material === "agua") {
+    var wg = c.createLinearGradient(0, 0, size, size);
+    wg.addColorStop(0, "#2b78b8");
+    wg.addColorStop(1, "#1d5f9c");
+    c.fillStyle = wg;
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 8; i++) {
+      c.strokeStyle = "rgba(190,230,255," + (0.28 + rnd() * 0.25) + ")";
+      c.lineWidth = 1.4;
+      y = i * 8 + 3;
+      c.beginPath();
+      for (x = 0; x <= size; x += 4) c.lineTo(x, y + Math.sin(x / 7 + i * 1.7) * 2.2);
+      c.stroke();
+    }
+    for (i = 0; i < 10; i++) structBlob(c, rnd() * size, rnd() * size, 1 + rnd() * 2, 0.7, "rgba(255,255,255,0.7)");
+    return true;
+  }
+  if (material === "gelo" || material === "neve") {
+    var snow = material === "neve";
+    c.fillStyle = snow ? "#e8f0f6" : "#b8dcee";
+    c.fillRect(0, 0, size, size);
+    if (snow) {
+      for (i = 0; i < 14; i++) structBlob(c, rnd() * size, rnd() * size, 6 + rnd() * 9, 3 + rnd() * 4, "rgba(170,195,215,0.35)");
+      structSpeckle(c, rnd, size, 260, 2, ["#ffffff", "#f4f9fd", "#cfe0ee"]);
+    } else {
+      for (i = 0; i < 6; i++) {
+        c.strokeStyle = "rgba(255,255,255," + (0.35 + rnd() * 0.3) + ")";
+        c.lineWidth = 1 + rnd();
+        c.beginPath();
+        x = rnd() * size;
+        y = rnd() * size;
+        c.moveTo(x, y);
+        c.lineTo(x + (rnd() - 0.5) * 40, y + (rnd() - 0.5) * 40);
+        c.lineTo(x + (rnd() - 0.5) * 50, y + (rnd() - 0.5) * 50);
+        c.stroke();
+      }
+      for (i = 0; i < 5; i++) {
+        c.fillStyle = "rgba(255,255,255,0.18)";
+        c.beginPath();
+        c.moveTo(i * 16, 0);
+        c.lineTo(i * 16 + 8, 0);
+        c.lineTo(i * 16 - 14, size);
+        c.lineTo(i * 16 - 22, size);
+        c.fill();
+      }
+      structSpeckle(c, rnd, size, 40, 1, ["#ffffff", "#8fc3dd"]);
+    }
+    return true;
+  }
+  if (material === "vidro" || material === "cristal") {
+    var crystal = material === "cristal";
+    var vg = c.createLinearGradient(0, 0, size, size);
+    vg.addColorStop(0, crystal ? "#6f5ad0" : "#a9d9d3");
+    vg.addColorStop(1, crystal ? "#43c0e0" : "#7fbfd0");
+    c.fillStyle = vg;
+    c.fillRect(0, 0, size, size);
+    if (crystal) {
+      for (i = 0; i < 11; i++) {
+        x = rnd() * size;
+        y = rnd() * size;
+        var w = 10 + rnd() * 16;
+        c.fillStyle = "hsla(" + (200 + rnd() * 100 | 0) + ",70%," + (50 + rnd() * 25 | 0) + "%,0.45)";
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + w, y + w * 0.4);
+        c.lineTo(x + w * 0.7, y + w);
+        c.lineTo(x - w * 0.3, y + w * 0.6);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = "rgba(255,255,255,0.45)";
+        c.stroke();
+      }
+    } else {
+      for (i = -2; i < 6; i++) {
+        c.fillStyle = "rgba(255,255,255," + (i % 2 ? 0.28 : 0.14) + ")";
+        c.beginPath();
+        c.moveTo(i * 16, 0);
+        c.lineTo(i * 16 + 6, 0);
+        c.lineTo(i * 16 - 22, size);
+        c.lineTo(i * 16 - 28, size);
+        c.fill();
+      }
+      c.strokeStyle = "rgba(60,110,120,0.5)";
+      c.strokeRect(1, 1, size - 2, size - 2);
+    }
+    structSpeckle(c, rnd, size, 18, 1, ["#ffffff"]);
+    return true;
+  }
+  if (material === "tijolo") {
+    c.fillStyle = "#4d3a32";
+    c.fillRect(0, 0, size, size);
+    for (var r = 0; r < 4; r++) {
+      var off = r % 2 ? 16 : 0;
+      for (var bx = -16 + off; bx < size; bx += 32) {
+        var tone = 140 + (rnd() * 40 | 0);
+        c.fillStyle = "rgb(" + tone + "," + (tone * 0.42 | 0) + "," + (tone * 0.32 | 0) + ")";
+        c.fillRect(bx + 1.5, r * 16 + 1.5, 29, 13);
+        c.fillStyle = "rgba(255,255,255,0.12)";
+        c.fillRect(bx + 1.5, r * 16 + 1.5, 29, 2);
+        c.fillStyle = "rgba(0,0,0,0.18)";
+        c.fillRect(bx + 1.5, r * 16 + 11, 29, 3);
+      }
+    }
+    structSpeckle(c, rnd, size, 80, 1.5, ["rgba(0,0,0,0.18)", "rgba(255,255,255,0.1)"]);
+    return true;
+  }
+  if (material === "marmore") {
+    c.fillStyle = "#e9e6e1";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 6; i++) {
+      c.strokeStyle = "rgba(110,110,125," + (0.2 + rnd() * 0.3) + ")";
+      c.lineWidth = 0.8 + rnd() * 1.2;
+      c.beginPath();
+      x = rnd() * size;
+      y = rnd() * size;
+      c.moveTo(x, y);
+      c.bezierCurveTo(x + 14, y + 20 * rnd(), x + 30, y - 12 * rnd(), x + 46, y + 18 * rnd());
+      c.stroke();
+    }
+    c.strokeStyle = "rgba(90,90,100,0.4)";
+    c.lineWidth = 1;
+    c.strokeRect(0.5, 0.5, 31, 31);
+    c.strokeRect(32.5, 32.5, 31, 31);
+    c.strokeRect(32.5, 0.5, 31, 31);
+    c.strokeRect(0.5, 32.5, 31, 31);
+    structSpeckle(c, rnd, size, 60, 1, ["rgba(255,255,255,0.7)", "rgba(150,150,160,0.3)"]);
+    return true;
+  }
+  if (material === "obsidiana") {
+    var og = c.createLinearGradient(0, 0, size, size);
+    og.addColorStop(0, "#15121c");
+    og.addColorStop(0.5, "#2b2338");
+    og.addColorStop(1, "#0f0d14");
+    c.fillStyle = og;
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 8; i++) {
+      c.fillStyle = "rgba(150,120,210," + (0.1 + rnd() * 0.12) + ")";
+      c.beginPath();
+      x = rnd() * size;
+      c.moveTo(x, 0);
+      c.lineTo(x + 8, 0);
+      c.lineTo(x - 18, size);
+      c.lineTo(x - 28, size);
+      c.fill();
+    }
+    structSpeckle(c, rnd, size, 24, 1, ["rgba(255,255,255,0.7)", "rgba(190,160,255,0.7)"]);
+    return true;
+  }
+  if (material === "rocha") {
+    c.fillStyle = "#555058";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 12; i++) {
+      x = rnd() * size;
+      y = rnd() * size;
+      var rr = 8 + rnd() * 12, tone2 = 70 + (rnd() * 50 | 0);
+      c.fillStyle = "rgb(" + tone2 + "," + (tone2 - 4) + "," + (tone2 + 4) + ")";
+      c.beginPath();
+      for (var k = 0; k < 7; k++) {
+        var ang = k / 7 * Math.PI * 2, rad = rr * (0.7 + rnd() * 0.5);
+        c.lineTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad);
+      }
+      c.closePath();
+      c.fill();
+      c.strokeStyle = "rgba(15,13,18,0.7)";
+      c.lineWidth = 1.2;
+      c.stroke();
+    }
+    structSpeckle(c, rnd, size, 140, 1.5, ["rgba(255,255,255,0.1)", "rgba(0,0,0,0.2)"]);
+    return true;
+  }
+  if (material === "bronze" || material === "ouro" || material === "prata") {
+    var cols = material === "ouro" ? ["#8a6a14", "#f2cf4a", "#b8931f"] : material === "prata" ? ["#7e848d", "#e1e6ec", "#a9afb8"] : ["#6e4624", "#c98945", "#8f5a2c"];
+    for (i = 0; i < 4; i++) {
+      var plateX = i % 2 * 32, plateY = Math.floor(i / 2) * 32;
+      var pg = c.createLinearGradient(plateX, plateY, plateX + 32, plateY + 32);
+      pg.addColorStop(0, cols[0]);
+      pg.addColorStop(0.45, cols[1]);
+      pg.addColorStop(1, cols[2]);
+      c.fillStyle = pg;
+      c.fillRect(plateX + 1, plateY + 1, 30, 30);
+      c.strokeStyle = "rgba(25,15,5,0.8)";
+      c.lineWidth = 1.4;
+      c.strokeRect(plateX + 0.75, plateY + 0.75, 30.5, 30.5);
+      [[5, 5], [27, 5], [5, 27], [27, 27]].forEach(function(rv) {
+        c.fillStyle = "rgba(20,12,4,0.6)";
+        c.beginPath();
+        c.arc(plateX + rv[0], plateY + rv[1], 1.8, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "rgba(255,255,255,0.55)";
+        c.beginPath();
+        c.arc(plateX + rv[0] - 0.5, plateY + rv[1] - 0.5, 0.7, 0, Math.PI * 2);
+        c.fill();
+      });
+    }
+    return true;
+  }
+  if (material === "ferrugem") {
+    c.fillStyle = "#5c5f66";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 4; i++) {
+      c.strokeStyle = "rgba(15,15,20,0.8)";
+      c.lineWidth = 1.4;
+      c.strokeRect(i % 2 * 32 + 0.75, Math.floor(i / 2) * 32 + 0.75, 30.5, 30.5);
+    }
+    for (i = 0; i < 26; i++) structBlob(c, rnd() * size, rnd() * size, 3 + rnd() * 8, 2 + rnd() * 6, "rgba(" + (150 + rnd() * 50 | 0) + "," + (70 + rnd() * 30 | 0) + ",20," + (0.35 + rnd() * 0.4) + ")");
+    structSpeckle(c, rnd, size, 160, 1.5, ["#8c4a1c", "#b5652a", "#5b2e12"]);
+    return true;
+  }
+  if (material === "osso") {
+    c.fillStyle = "#d9cfb3";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 4; i++) {
+      y = i * 16 + 8;
+      c.fillStyle = "#efe6cb";
+      c.fillRect(6, y - 4, size - 12, 8);
+      structBlob(c, 6, y - 4, 5, 4, "#efe6cb");
+      structBlob(c, 6, y + 4, 5, 4, "#efe6cb");
+      structBlob(c, size - 6, y - 4, 5, 4, "#efe6cb");
+      structBlob(c, size - 6, y + 4, 5, 4, "#efe6cb");
+      c.fillStyle = "rgba(120,100,70,0.35)";
+      c.fillRect(6, y + 2, size - 12, 2);
+    }
+    structSpeckle(c, rnd, size, 60, 1.5, ["rgba(110,90,60,0.35)", "rgba(255,255,255,0.35)"]);
+    return true;
+  }
+  if (material === "couro") {
+    c.fillStyle = "#8a5a35";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 70; i++) structBlob(c, rnd() * size, rnd() * size, 2 + rnd() * 3, 1.5 + rnd() * 2, "rgba(60,32,14," + (0.16 + rnd() * 0.18) + ")");
+    c.strokeStyle = "rgba(235,215,170,0.85)";
+    c.lineWidth = 1.2;
+    c.setLineDash([3, 2]);
+    c.strokeRect(4, 4, size - 8, size - 8);
+    c.setLineDash([]);
+    structSpeckle(c, rnd, size, 80, 1, ["rgba(255,225,170,0.12)", "rgba(40,20,8,0.2)"]);
+    return true;
+  }
+  if (material === "tecido") {
+    c.fillStyle = "#b5a07e";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < size; i += 4) {
+      c.fillStyle = "rgba(255,255,255,0.18)";
+      c.fillRect(i, 0, 2, size);
+      c.fillStyle = "rgba(60,40,20,0.2)";
+      c.fillRect(0, i, size, 2);
+    }
+    for (i = 0; i < 8; i++) {
+      c.fillStyle = "rgba(150,40,40,0.55)";
+      c.fillRect(0, i * 8 + 3, size, 2);
+    }
+    return true;
+  }
+  if (material === "palha") {
+    c.fillStyle = "#c9a54b";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 160; i++) {
+      c.strokeStyle = "rgba(" + (rnd() > 0.5 ? "240,210,120" : "120,90,30") + "," + (0.35 + rnd() * 0.4) + ")";
+      c.lineWidth = 1;
+      x = rnd() * size;
+      y = rnd() * size;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + 8 + rnd() * 18, y + (rnd() - 0.5) * 4);
+      c.stroke();
+    }
+    return true;
+  }
+  if (material === "vegetacao") {
+    c.fillStyle = "#2c5a2a";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 130; i++) {
+      var hue = 95 + rnd() * 40, lit = 22 + rnd() * 30;
+      c.fillStyle = "hsl(" + hue + ",55%," + lit + "%)";
+      c.beginPath();
+      c.ellipse(rnd() * size, rnd() * size, 2 + rnd() * 3.5, 1.2 + rnd() * 2, rnd() * Math.PI, 0, Math.PI * 2);
+      c.fill();
+    }
+    structSpeckle(c, rnd, size, 24, 1, ["rgba(255,255,170,0.6)", "rgba(255,255,255,0.3)"]);
+    return true;
+  }
+  if (material === "carne") {
+    c.fillStyle = "#a24a4a";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 16; i++) structBlob(c, rnd() * size, rnd() * size, 5 + rnd() * 9, 3 + rnd() * 6, "rgba(" + (110 + rnd() * 60 | 0) + ",30,40,0.4)");
+    for (i = 0; i < 7; i++) {
+      c.strokeStyle = "rgba(90,20,40,0.7)";
+      c.lineWidth = 1.2;
+      c.beginPath();
+      x = rnd() * size;
+      y = rnd() * size;
+      c.moveTo(x, y);
+      c.bezierCurveTo(x + 12, y + 14, x - 10, y + 26, x + 8, y + 42);
+      c.stroke();
+    }
+    for (i = 0; i < 14; i++) structBlob(c, rnd() * size, rnd() * size, 1.5, 1, "rgba(255,200,200,0.7)");
+    return true;
+  }
+  if (material === "lava") {
+    c.fillStyle = "#2a1410";
+    c.fillRect(0, 0, size, size);
+    for (i = 0; i < 12; i++) structBlob(c, rnd() * size, rnd() * size, 6 + rnd() * 10, 4 + rnd() * 7, "rgba(60,32,24,0.8)");
+    c.shadowColor = "rgba(255,120,20,0.95)";
+    c.shadowBlur = 6;
+    for (i = 0; i < 9; i++) {
+      c.strokeStyle = "rgba(255," + (110 + rnd() * 90 | 0) + ",20,0.95)";
+      c.lineWidth = 1.5 + rnd() * 1.5;
+      c.beginPath();
+      x = rnd() * size;
+      y = rnd() * size;
+      c.moveTo(x, y);
+      c.lineTo(x + (rnd() - 0.5) * 30, y + (rnd() - 0.5) * 30);
+      c.lineTo(x + (rnd() - 0.5) * 40, y + (rnd() - 0.5) * 40);
+      c.stroke();
+    }
+    c.shadowBlur = 0;
+    structSpeckle(c, rnd, size, 18, 1.5, ["#ffd36a", "#ff9a2a"]);
+    return true;
+  }
+  return false;
 }
 function structMakeTile(material) {
   var size = STRUCT_TILE;
@@ -36,6 +398,7 @@ function structMakeTile(material) {
   var c = canvas.getContext("2d");
   var rnd = structRandom(material.split("").reduce(function(n, ch) { return n * 31 + ch.charCodeAt(0); }, 7));
   var i, x, y;
+  if (structMakeTileExtra(material, c, rnd, size)) return canvas;
   if (material === "madeira") {
     var tones = ["#8a5a36", "#7d4f2e", "#946239", "#84552f"];
     for (i = 0; i < 4; i++) {
@@ -98,9 +461,9 @@ function structMakeTile(material) {
     }
   } else if (material === "mithral") {
     var mg = c.createLinearGradient(0, 0, size, size);
-    mg.addColorStop(0, "#9cc0d6");
-    mg.addColorStop(0.5, "#d6ecf7");
-    mg.addColorStop(1, "#8db3ca");
+    mg.addColorStop(0, "#7f98a8");
+    mg.addColorStop(0.5, "#cfdde6");
+    mg.addColorStop(1, "#6f8a9c");
     c.fillStyle = mg;
     c.fillRect(0, 0, size, size);
     for (i = -2; i < 6; i++) {
@@ -267,15 +630,28 @@ function structBlendStrip(material, dir) {
   structBlendCache[key] = canvas;
   return canvas;
 }
-function structDrawBarJoin(pt, towardLen, thick, other, atEnd) {
-  var color = STRUCT_BASE_COLOR[other] || "120,120,120";
-  var from = atEnd ? towardLen : 0, to = atEnd ? towardLen - Math.min(towardLen * 0.45, CELL * 0.4) : Math.min(towardLen * 0.45, CELL * 0.4);
-  var g = cx.createLinearGradient(from, 0, to, 0);
-  g.addColorStop(0, "rgba(" + color + ",0.85)");
-  g.addColorStop(0.5, "rgba(" + color + ",0.4)");
-  g.addColorStop(1, "rgba(" + color + ",0)");
-  cx.fillStyle = g;
-  cx.fillRect(Math.min(from, to), -thick / 2, Math.abs(to - from), thick);
+function structBarJoinStrip(material, atEnd, fade, thick) {
+  var k = 4;
+  var key = [material, atEnd ? 1 : 0, Math.round(fade * k), Math.round(thick * k)].join("|");
+  if (structBlendCache[key]) return structBlendCache[key];
+  var w = Math.max(4, Math.round(fade * k)), h = Math.max(4, Math.round(thick * k));
+  var canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  var c = canvas.getContext("2d");
+  var pattern = c.createPattern(structTile(material), "repeat");
+  if (pattern && pattern.setTransform && typeof DOMMatrix === "function") pattern.setTransform(new DOMMatrix().scale(CELL * k / STRUCT_TILE));
+  c.fillStyle = pattern || "#777";
+  c.fillRect(0, 0, w, h);
+  var img = c.getImageData(0, 0, w, h), data = img.data;
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var t = atEnd ? (w - 1 - x) / w : x / w;
+    var alpha = 0.5 * Math.pow(1 - Math.min(1, t), 1.6);
+    data[(y * w + x) * 4 + 3] = Math.round(255 * alpha);
+  }
+  c.putImageData(img, 0, 0);
+  structBlendCache[key] = canvas;
+  return canvas;
 }
 function structAnimKey(edge, index) {
   if (edge.custom) return "c:" + (edge.custom.id || index);
@@ -310,7 +686,7 @@ function structScheduleAnim() {
 function structBeginFrame() {
   structAnimPending = false;
 }
-function structFillBar(len, thick, material, glow, capA, capB) {
+function structFillBar(len, thick, material, glow, capA, capB, joinA, joinB) {
   if (capA === undefined) capA = true;
   if (capB === undefined) capB = true;
   cx.save();
@@ -321,6 +697,9 @@ function structFillBar(len, thick, material, glow, capA, capB) {
   cx.fillStyle = structPattern(material) || "#777";
   cx.fillRect(0, -thick / 2, len, thick);
   cx.restore();
+  var fade = Math.min(len * 0.5, CELL * 0.6);
+  if (joinA) cx.drawImage(structBarJoinStrip(joinA, false, fade, thick), 0, -thick / 2, fade, thick);
+  if (joinB) cx.drawImage(structBarJoinStrip(joinB, true, fade, thick), len - fade, -thick / 2, fade, thick);
   cx.fillStyle = "rgba(255,255,255,0.16)";
   cx.fillRect(0, -thick / 2, len, Math.max(0.8, thick * 0.12));
   cx.fillStyle = "rgba(0,0,0,0.28)";
@@ -367,9 +746,7 @@ function drawStructureSegment(a, b, val, meta, opened, key) {
   if (!door) {
     var joinA = structTouchMaterial(a, key), joinB = structTouchMaterial(b, key);
     var mixA = !!joinA && joinA !== material, mixB = !!joinB && joinB !== material;
-    structFillBar(len, wallThick, material, glow, !mixA, !mixB);
-    if (mixA) structDrawBarJoin(a, len, wallThick, joinA, false);
-    if (mixB) structDrawBarJoin(b, len, wallThick, joinB, true);
+    structFillBar(len, wallThick, material, glow, !mixA, !mixB, mixA ? joinA : null, mixB ? joinB : null);
     cx.restore();
     return;
   }
