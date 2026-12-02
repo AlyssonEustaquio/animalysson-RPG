@@ -5,6 +5,8 @@ var structPatternCache = { ctx: null, items: {} };
 var structAnim = { owner: null, items: {} };
 var structAnimPending = false;
 var structAnimRaf = 0;
+var structBlendCache = {};
+var STRUCT_BASE_COLOR = { pedra: "140,137,127", madeira: "134,88,58", ferro: "98,105,114", mithral: "188,214,230", adamantina: "46,43,59", pedraMagica: "110,106,138" };
 function structRandom(seed) {
   var a = seed >>> 0;
   return function() {
@@ -205,6 +207,76 @@ function structMaterialForEdge(val, meta) {
   var isDoorVal = isDoorEdge(val);
   return structMaterialKey(meta && meta.material, isDoorVal ? "madeira" : "pedra");
 }
+function structCellMaterial(i) {
+  var meta = state.wallMeta && state.wallMeta[i];
+  return structMaterialKey(meta && meta.material, "pedra");
+}
+function structEdgeCandidates(rx, ry) {
+  return [
+    { dir: "h", x: rx - 1, yEdge: ry, ok: rx - 1 >= 0 && rx - 1 < COLS && ry >= 0 && ry <= ROWS },
+    { dir: "h", x: rx, yEdge: ry, ok: rx >= 0 && rx < COLS && ry >= 0 && ry <= ROWS },
+    { dir: "v", xEdge: rx, y: ry - 1, ok: rx >= 0 && rx <= COLS && ry - 1 >= 0 && ry - 1 < ROWS },
+    { dir: "v", xEdge: rx, y: ry, ok: rx >= 0 && rx <= COLS && ry >= 0 && ry < ROWS }
+  ];
+}
+function structTouchMaterial(pt, selfKey) {
+  var gx = pt.x / CELL, gy = pt.y / CELL, rx = Math.round(gx), ry = Math.round(gy);
+  var solid = null, door = null;
+  if (Math.abs(gx - rx) < 0.02 && Math.abs(gy - ry) < 0.02) {
+    [[rx - 1, ry - 1], [rx, ry - 1], [rx - 1, ry], [rx, ry]].forEach(function(c) {
+      if (solid || c[0] < 0 || c[1] < 0 || c[0] >= COLS || c[1] >= ROWS) return;
+      if (state.walls && state.walls[idx(c[0], c[1])]) solid = structCellMaterial(idx(c[0], c[1]));
+    });
+    structEdgeCandidates(rx, ry).forEach(function(c) {
+      if (!c.ok || structAnimKey(c) === selfKey) return;
+      var val = getEdgeVal(c);
+      if (val === EDGE_MURO || val === EDGE_MAGIC_WALL) {
+        if (!solid) solid = structMaterialForEdge(val, getEdgeMeta(c));
+      } else if (isDoorEdge(val) && !door) door = structMaterialForEdge(val, getEdgeMeta(c));
+    });
+  }
+  (state.customEdges || []).forEach(function(item, n) {
+    if (structAnimKey({ custom: item }, n) === selfKey) return;
+    var near = Math.hypot(item.x1 - pt.x, item.y1 - pt.y) < 2 || Math.hypot(item.x2 - pt.x, item.y2 - pt.y) < 2;
+    if (!near) return;
+    if (item.val === EDGE_MURO || item.val === EDGE_MAGIC_WALL) {
+      if (!solid) solid = structMaterialForEdge(item.val, item.meta);
+    } else if (isDoorEdge(item.val) && !door) door = structMaterialForEdge(item.val, item.meta);
+  });
+  return solid || door;
+}
+function structBlendStrip(material, dir) {
+  var key = material + "|" + dir;
+  if (structBlendCache[key]) return structBlendCache[key];
+  var size = Math.max(32, Math.round(CELL * 2));
+  var canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  var c = canvas.getContext("2d");
+  var pattern = c.createPattern(structTile(material), "repeat");
+  if (pattern && pattern.setTransform && typeof DOMMatrix === "function") pattern.setTransform(new DOMMatrix().scale(size / STRUCT_TILE));
+  c.fillStyle = pattern || "#777";
+  c.fillRect(0, 0, size, size);
+  var img = c.getImageData(0, 0, size, size), data = img.data;
+  for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) {
+    var t = dir === "r" ? (size - 1 - x) / size : dir === "l" ? x / size : dir === "b" ? (size - 1 - y) / size : y / size;
+    var alpha = t >= 0.55 ? 0 : 0.5 * Math.pow(1 - t / 0.55, 2);
+    data[(y * size + x) * 4 + 3] = Math.round(255 * alpha);
+  }
+  c.putImageData(img, 0, 0);
+  structBlendCache[key] = canvas;
+  return canvas;
+}
+function structDrawBarJoin(pt, towardLen, thick, other, atEnd) {
+  var color = STRUCT_BASE_COLOR[other] || "120,120,120";
+  var from = atEnd ? towardLen : 0, to = atEnd ? towardLen - Math.min(towardLen * 0.45, CELL * 0.4) : Math.min(towardLen * 0.45, CELL * 0.4);
+  var g = cx.createLinearGradient(from, 0, to, 0);
+  g.addColorStop(0, "rgba(" + color + ",0.85)");
+  g.addColorStop(0.5, "rgba(" + color + ",0.4)");
+  g.addColorStop(1, "rgba(" + color + ",0)");
+  cx.fillStyle = g;
+  cx.fillRect(Math.min(from, to), -thick / 2, Math.abs(to - from), thick);
+}
 function structAnimKey(edge, index) {
   if (edge.custom) return "c:" + (edge.custom.id || index);
   return edge.dir === "h" ? "h:" + edge.x + ":" + edge.yEdge : "v:" + edge.xEdge + ":" + edge.y;
@@ -238,7 +310,9 @@ function structScheduleAnim() {
 function structBeginFrame() {
   structAnimPending = false;
 }
-function structFillBar(len, thick, material, glow) {
+function structFillBar(len, thick, material, glow, capA, capB) {
+  if (capA === undefined) capA = true;
+  if (capB === undefined) capB = true;
   cx.save();
   if (glow) {
     cx.shadowColor = glow;
@@ -253,7 +327,20 @@ function structFillBar(len, thick, material, glow) {
   cx.fillRect(0, thick / 2 - Math.max(0.8, thick * 0.14), len, Math.max(0.8, thick * 0.14));
   cx.strokeStyle = "rgba(10,8,6,0.9)";
   cx.lineWidth = Math.max(0.8, 1.3 / zoom);
-  cx.strokeRect(0, -thick / 2, len, thick);
+  cx.beginPath();
+  cx.moveTo(0, -thick / 2);
+  cx.lineTo(len, -thick / 2);
+  cx.moveTo(0, thick / 2);
+  cx.lineTo(len, thick / 2);
+  if (capA) {
+    cx.moveTo(0, -thick / 2);
+    cx.lineTo(0, thick / 2);
+  }
+  if (capB) {
+    cx.moveTo(len, -thick / 2);
+    cx.lineTo(len, thick / 2);
+  }
+  cx.stroke();
 }
 function structDrawPost(x, y, size, material) {
   cx.save();
@@ -278,14 +365,18 @@ function drawStructureSegment(a, b, val, meta, opened, key) {
   cx.translate(a.x, a.y);
   cx.rotate(angle);
   if (!door) {
-    structFillBar(len, wallThick, material, glow);
+    var joinA = structTouchMaterial(a, key), joinB = structTouchMaterial(b, key);
+    var mixA = !!joinA && joinA !== material, mixB = !!joinB && joinB !== material;
+    structFillBar(len, wallThick, material, glow, !mixA, !mixB);
+    if (mixA) structDrawBarJoin(a, len, wallThick, joinA, false);
+    if (mixB) structDrawBarJoin(b, len, wallThick, joinB, true);
     cx.restore();
     return;
   }
   var progress = structDoorProgress(key, opened);
   cx.restore();
-  structDrawPost(a.x, a.y, wallThick * 1.25, "pedra");
-  structDrawPost(b.x, b.y, wallThick * 1.25, "pedra");
+  structDrawPost(a.x, a.y, wallThick * 1.25, structTouchMaterial(a, key) || material);
+  structDrawPost(b.x, b.y, wallThick * 1.25, structTouchMaterial(b, key) || material);
   cx.save();
   cx.translate(a.x, a.y);
   cx.rotate(angle);
@@ -350,6 +441,14 @@ function drawTexturedCellWalls(bounds) {
   for (var yy = bounds.y0; yy <= bounds.y1; yy++) for (var xx = bounds.x0; xx <= bounds.x1; xx++) {
     if (!wallsArr[idx(xx, yy)]) continue;
     var px = xx * CELL, py = yy * CELL;
+    var selfMaterial = structMaterialKey(metaArr[idx(xx, yy)] && metaArr[idx(xx, yy)].material, "pedra");
+    [[0, -1, "t"], [0, 1, "b"], [-1, 0, "l"], [1, 0, "r"]].forEach(function(n) {
+      var nx = xx + n[0], ny = yy + n[1];
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || !wallsArr[idx(nx, ny)]) return;
+      var other = structMaterialKey(metaArr[idx(nx, ny)] && metaArr[idx(nx, ny)].material, "pedra");
+      if (other === selfMaterial) return;
+      cx.drawImage(structBlendStrip(other, n[2]), px, py, CELL + 0.25, CELL + 0.25);
+    });
     if (yy === 0 || !wallsArr[idx(xx, yy - 1)]) {
       cx.fillStyle = "rgba(255,255,255,0.22)";
       cx.fillRect(px, py, CELL, edge);
