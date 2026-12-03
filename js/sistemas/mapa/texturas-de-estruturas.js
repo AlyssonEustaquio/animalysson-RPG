@@ -608,6 +608,64 @@ function structTouchMaterial(pt, selfKey) {
   });
   return solid || door;
 }
+function structTouching(pt, selfKey) {
+  var list = [];
+  var gx = pt.x / CELL, gy = pt.y / CELL, rx = Math.round(gx), ry = Math.round(gy);
+  if (Math.abs(gx - rx) < 0.02 && Math.abs(gy - ry) < 0.02) {
+    [[rx - 1, ry - 1], [rx, ry - 1], [rx - 1, ry], [rx, ry]].forEach(function(c) {
+      if (c[0] < 0 || c[1] < 0 || c[0] >= COLS || c[1] >= ROWS) return;
+      if (state.walls && state.walls[idx(c[0], c[1])]) list.push({ cell: true, material: structCellMaterial(idx(c[0], c[1])) });
+    });
+    var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    structEdgeCandidates(rx, ry).forEach(function(c, n) {
+      if (!c.ok || structAnimKey(c) === selfKey) return;
+      var val = getEdgeVal(c);
+      if (val === EDGE_MURO || val === EDGE_MAGIC_WALL || isDoorEdge(val)) list.push({ door: isDoorEdge(val), material: structMaterialForEdge(val, getEdgeMeta(c)), dx: dirs[n][0], dy: dirs[n][1] });
+    });
+  }
+  (state.customEdges || []).forEach(function(item, n) {
+    if (structAnimKey({ custom: item }, n) === selfKey) return;
+    var val = item.val;
+    if (!(val === EDGE_MURO || val === EDGE_MAGIC_WALL || isDoorEdge(val))) return;
+    var d1 = Math.hypot(item.x1 - pt.x, item.y1 - pt.y), d2 = Math.hypot(item.x2 - pt.x, item.y2 - pt.y);
+    if (d1 >= 2 && d2 >= 2) return;
+    var far = d1 < 2 ? { x: Number(item.x2), y: Number(item.y2) } : { x: Number(item.x1), y: Number(item.y1) };
+    var l = Math.hypot(far.x - pt.x, far.y - pt.y) || 1;
+    list.push({ door: isDoorEdge(val), material: structMaterialForEdge(val, item.meta), dx: (far.x - pt.x) / l, dy: (far.y - pt.y) / l });
+  });
+  return list;
+}
+function structJoint(pt, ux, uy, material, selfKey) {
+  var touches = structTouching(pt, selfKey);
+  var joint = { ext: 0, round: false, mix: null };
+  if (!touches.length) return joint;
+  var perp = [], line = false, angled = false, cell = false, bars = [];
+  touches.forEach(function(t) {
+    if (t.cell) {
+      cell = true;
+      return;
+    }
+    bars.push(t);
+    var cos = Math.max(-1, Math.min(1, ux * t.dx + uy * t.dy));
+    var deg = Math.acos(cos) * 180 / Math.PI;
+    if (Math.abs(deg - 90) <= 12) perp.push(t);
+    else if (deg >= 168) {
+      line = true;
+      if (!t.door && t.material !== material && !joint.mix) joint.mix = t.material;
+    } else if (deg > 12) angled = true;
+  });
+  var corner = perp.some(function(p) {
+    return !bars.some(function(q) {
+      return q !== p && p.dx * q.dx + p.dy * q.dy <= -0.95;
+    });
+  });
+  var thick = CELL * 0.2;
+  if (line) joint.ext = 1;
+  else if (corner || cell) joint.ext = thick / 2;
+  else if (perp.length) joint.ext = 0;
+  else if (angled) joint.round = true;
+  return joint;
+}
 function structBlendStrip(material, dir) {
   var key = material + "|" + dir;
   if (structBlendCache[key]) return structBlendCache[key];
@@ -738,7 +796,7 @@ function drawStructureSegment(a, b, val, meta, opened, key) {
 function structFlush() {
   var queue = structQueue;
   structQueue = [];
-  var bars = [], doors = [], thick = CELL * 0.2;
+  var bars = [], doors = [], joints = [], thick = CELL * 0.2;
   queue.forEach(function(it) {
     var dx = it.b.x - it.a.x, dy = it.b.y - it.a.y, len = Math.sqrt(dx * dx + dy * dy);
     if (len < 0.5) return;
@@ -749,14 +807,23 @@ function structFlush() {
     it.len = len;
     it.angle = Math.atan2(dy, dx);
     it.material = structMaterialForEdge(it.val, it.meta);
-    var touchA = structTouchMaterial(it.a, it.key), touchB = structTouchMaterial(it.b, it.key);
-    it.e0 = touchA ? thick / 2 : 0;
-    it.e1 = touchB ? thick / 2 : 0;
-    it.mixA = touchA && touchA !== it.material ? touchA : null;
-    it.mixB = touchB && touchB !== it.material ? touchB : null;
+    var ux = dx / len, uy = dy / len;
+    var jA = structJoint(it.a, ux, uy, it.material, it.key), jB = structJoint(it.b, -ux, -uy, it.material, it.key);
+    it.e0 = jA.ext;
+    it.e1 = jB.ext;
+    it.mixA = jA.mix;
+    it.mixB = jB.mix;
+    if (jA.round) joints.push({ x: it.a.x, y: it.a.y, material: it.material });
+    if (jB.round) joints.push({ x: it.b.x, y: it.b.y, material: it.material });
     bars.push(it);
   });
   var outline = Math.max(0.9, 1.4 / zoom);
+  joints.forEach(function(j) {
+    cx.fillStyle = "rgba(10,8,6,0.92)";
+    cx.beginPath();
+    cx.arc(j.x, j.y, thick / 2 + outline, 0, Math.PI * 2);
+    cx.fill();
+  });
   bars.forEach(function(it) {
     cx.save();
     cx.translate(it.a.x, it.a.y);
@@ -783,6 +850,12 @@ function structFlush() {
     cx.fillStyle = "rgba(255,255,255,0.14)";
     cx.fillRect(-it.e0, -thick / 2, total, Math.max(0.7, thick * 0.1));
     cx.restore();
+  });
+  joints.forEach(function(j) {
+    cx.fillStyle = structPattern(j.material) || "#777";
+    cx.beginPath();
+    cx.arc(j.x, j.y, thick / 2, 0, Math.PI * 2);
+    cx.fill();
   });
   doors.forEach(function(it) {
     structDrawDoorNow(it.a, it.b, it.val, it.meta, it.opened, it.key);
