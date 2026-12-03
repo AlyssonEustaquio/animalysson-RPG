@@ -214,10 +214,8 @@ function drawEdges() {
     structBeginFrame();
     var lw = Math.max(2.5, 3.5 / zoom);
     function drawOne(edge, val) {
-      if (val === EDGE_NONE || edgeIsHidden(edge, val)) return;
+      if (val === EDGE_NONE) return;
       var meta = getEdgeMeta(edge) || {};
-      if (appMode === "player" && val === EDGE_ILLUSION_WALL && !meta.detected) return;
-      if (val === EDGE_SECRET_WALL && meta.open) return;
       var a, b;
       if (edge.dir === "h") {
         a = { x: edge.x * CELL, y: edge.yEdge * CELL };
@@ -228,8 +226,10 @@ function drawEdges() {
       }
       var isDoor = isDoorEdge(val);
       var opened = val === EDGE_DOOR_O || val === EDGE_SECRET_DOOR_O || !!meta.open;
-      if (val === EDGE_MURO || isDoor || val === EDGE_MAGIC_WALL) {
-        drawStructureSegment(a, b, val, meta, opened, structAnimKey(edge));
+      var look = structLookFor(val, meta, opened);
+      if (look === null) return;
+      if (look) {
+        drawStructureSegment(a, b, val, meta, opened, structAnimKey(edge), look);
         return;
       }
       var color = "#c62828", width = lw, dash = [];
@@ -304,12 +304,12 @@ function drawEdges() {
       var minY = Math.min(Number(item.y1), Number(item.y2)), maxY = Math.max(Number(item.y1), Number(item.y2));
       if (maxX < visibleLeft || minX > visibleRight || maxY < visibleTop || minY > visibleBottom) return;
       var val = item.val, meta = item.meta || {};
-      if (!val || edgeIsHidden({ custom: item }, val)) return;
-      if (val === EDGE_SECRET_WALL && meta.open) return;
-      if (appMode === "player" && val === EDGE_ILLUSION_WALL && !meta.detected) return;
+      if (!val) return;
       var isDoor = isDoorEdge(val), opened = val === EDGE_DOOR_O || val === EDGE_SECRET_DOOR_O || !!meta.open;
-      if (val === EDGE_MURO || isDoor || val === EDGE_MAGIC_WALL) {
-        drawStructureSegment({ x: Number(item.x1), y: Number(item.y1) }, { x: Number(item.x2), y: Number(item.y2) }, val, meta, opened, structAnimKey({ custom: item }, itemIndex));
+      var look = structLookFor(val, meta, opened);
+      if (look === null) return;
+      if (look) {
+        drawStructureSegment({ x: Number(item.x1), y: Number(item.y1) }, { x: Number(item.x2), y: Number(item.y2) }, val, meta, opened, structAnimKey({ custom: item }, itemIndex), look);
         return;
       }
       var color = val === EDGE_MURO ? "#c62828" : val === EDGE_SECRET_WALL ? "#ab47bc" : val === EDGE_SECRET_DOOR_C || val === EDGE_SECRET_DOOR_O ? "#8e24aa" : val === EDGE_LOCKED_DOOR ? "#42a5f5" : val === EDGE_JAMMED_DOOR ? "#ff8f00" : val === EDGE_ILLUSION_WALL ? "#26c6da" : val === EDGE_FORCE_WALL ? "#80deea" : val === EDGE_MAGIC_WALL ? "#7e57c2" : opened ? "rgba(141,110,99,0.45)" : "#8d6e63";

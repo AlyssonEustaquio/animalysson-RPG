@@ -608,6 +608,29 @@ function structTouchMaterial(pt, selfKey) {
   });
   return solid || door;
 }
+function structSolidVal(val, meta) {
+  if (val === EDGE_SECRET_WALL && meta && meta.open) return false;
+  return val === EDGE_MURO || val === EDGE_MAGIC_WALL || val === EDGE_SECRET_WALL || val === EDGE_ILLUSION_WALL || isDoorEdge(val);
+}
+function structLookFor(val, meta, opened) {
+  meta = meta || {};
+  var seeAll = typeof showSecrets !== "undefined" && showSecrets;
+  if (val === EDGE_SECRET_DOOR_C || val === EDGE_SECRET_DOOR_O) {
+    if (!seeAll && !meta.detected) return { val: EDGE_MURO, opened: false, disguise: true };
+    return { val: opened ? EDGE_DOOR_O : EDGE_DOOR_C, opened: opened, overlay: "secret" };
+  }
+  if (val === EDGE_MURO || val === EDGE_MAGIC_WALL || isDoorEdge(val)) return { val: val, opened: opened };
+  if (val === EDGE_SECRET_WALL) {
+    if (meta.open) return null;
+    return { val: EDGE_MURO, opened: false, overlay: seeAll || meta.detected ? "secret" : null };
+  }
+  if (val === EDGE_ILLUSION_WALL) {
+    if (meta.detected) return { val: EDGE_MURO, opened: false, ghost: true, overlay: "illusion" };
+    return { val: EDGE_MURO, opened: false, overlay: seeAll ? "illusion" : null };
+  }
+  if (val === EDGE_FORCE_WALL) return seeAll ? { val: val, opened: false, force: true } : null;
+  return undefined;
+}
 function structTouching(pt, selfKey) {
   var list = [];
   var gx = pt.x / CELL, gy = pt.y / CELL, rx = Math.round(gx), ry = Math.round(gy);
@@ -619,14 +642,14 @@ function structTouching(pt, selfKey) {
     var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
     structEdgeCandidates(rx, ry).forEach(function(c, n) {
       if (!c.ok || structAnimKey(c) === selfKey) return;
-      var val = getEdgeVal(c);
-      if (val === EDGE_MURO || val === EDGE_MAGIC_WALL || isDoorEdge(val)) list.push({ door: isDoorEdge(val), material: structMaterialForEdge(val, getEdgeMeta(c)), dx: dirs[n][0], dy: dirs[n][1] });
+      var val = getEdgeVal(c), cmeta = getEdgeMeta(c);
+      if (structSolidVal(val, cmeta)) list.push({ door: isDoorEdge(val), material: structMaterialForEdge(val, cmeta), dx: dirs[n][0], dy: dirs[n][1] });
     });
   }
   (state.customEdges || []).forEach(function(item, n) {
     if (structAnimKey({ custom: item }, n) === selfKey) return;
     var val = item.val;
-    if (!(val === EDGE_MURO || val === EDGE_MAGIC_WALL || isDoorEdge(val))) return;
+    if (!structSolidVal(val, item.meta)) return;
     var d1 = Math.hypot(item.x1 - pt.x, item.y1 - pt.y), d2 = Math.hypot(item.x2 - pt.x, item.y2 - pt.y);
     if (d1 >= 2 && d2 >= 2) return;
     var far = d1 < 2 ? { x: Number(item.x2), y: Number(item.y2) } : { x: Number(item.x1), y: Number(item.y1) };
@@ -790,23 +813,79 @@ function structDrawPost(x, y, size, material) {
   cx.restore();
 }
 var structQueue = [];
-function drawStructureSegment(a, b, val, meta, opened, key) {
-  structQueue.push({ a: a, b: b, val: val, meta: meta || {}, opened: opened, key: key });
+function drawStructureSegment(a, b, val, meta, opened, key, look) {
+  look = look || { val: val, opened: opened };
+  structQueue.push({ a: a, b: b, val: look.val, meta: meta || {}, opened: look.opened, key: key, look: look });
+}
+function structDisguiseMaterial(it) {
+  var found = null;
+  [it.a, it.b].forEach(function(pt) {
+    if (found) return;
+    structTouching(pt, it.key).forEach(function(t) {
+      if (!found && !t.door) found = t.material;
+    });
+  });
+  return found || structMaterialKey(it.meta && it.meta.material, "pedra");
+}
+function structOverlayRect(it, color, widthFactor) {
+  var thick = CELL * 0.2;
+  cx.save();
+  cx.translate(it.a.x, it.a.y);
+  cx.rotate(it.angle);
+  cx.strokeStyle = color;
+  cx.lineWidth = Math.max(1.2, 2 / zoom);
+  cx.setLineDash([4 / zoom, 3 / zoom]);
+  var h = thick * widthFactor;
+  cx.strokeRect(-it.e0, -h / 2, it.len + it.e0 + it.e1, h);
+  cx.setLineDash([]);
+  var mx = it.len / 2;
+  cx.fillStyle = color;
+  cx.beginPath();
+  cx.arc(mx, 0, Math.max(1.6, 3 / zoom), 0, Math.PI * 2);
+  cx.fill();
+  cx.restore();
+}
+function structDrawForce(it) {
+  var thick = CELL * 0.2;
+  cx.save();
+  cx.translate(it.a.x, it.a.y);
+  cx.rotate(it.angle);
+  cx.shadowColor = "rgba(100,230,255,0.9)";
+  cx.shadowBlur = 10 / zoom;
+  var g = cx.createLinearGradient(0, -thick / 2, 0, thick / 2);
+  g.addColorStop(0, "rgba(150,240,255,0.15)");
+  g.addColorStop(0.5, "rgba(120,225,255,0.55)");
+  g.addColorStop(1, "rgba(150,240,255,0.15)");
+  cx.fillStyle = g;
+  cx.fillRect(0, -thick / 2, it.len, thick);
+  cx.shadowBlur = 0;
+  cx.strokeStyle = "rgba(220,252,255,0.85)";
+  cx.lineWidth = Math.max(0.8, 1.2 / zoom);
+  cx.setLineDash([2 / zoom, 3 / zoom]);
+  cx.beginPath();
+  cx.moveTo(0, 0);
+  cx.lineTo(it.len, 0);
+  cx.stroke();
+  cx.restore();
 }
 function structFlush() {
   var queue = structQueue;
   structQueue = [];
-  var bars = [], doors = [], joints = [], thick = CELL * 0.2;
+  var bars = [], doors = [], joints = [], forces = [], thick = CELL * 0.2;
   queue.forEach(function(it) {
     var dx = it.b.x - it.a.x, dy = it.b.y - it.a.y, len = Math.sqrt(dx * dx + dy * dy);
     if (len < 0.5) return;
+    it.len = len;
+    it.angle = Math.atan2(dy, dx);
+    if (it.look && it.look.force) {
+      forces.push(it);
+      return;
+    }
     if (isDoorEdge(it.val)) {
       doors.push(it);
       return;
     }
-    it.len = len;
-    it.angle = Math.atan2(dy, dx);
-    it.material = structMaterialForEdge(it.val, it.meta);
+    it.material = it.look && it.look.disguise ? structDisguiseMaterial(it) : structMaterialForEdge(it.val, it.meta);
     var ux = dx / len, uy = dy / len;
     var jA = structJoint(it.a, ux, uy, it.material, it.key), jB = structJoint(it.b, -ux, -uy, it.material, it.key);
     it.e0 = jA.ext;
@@ -825,6 +904,7 @@ function structFlush() {
     cx.fill();
   });
   bars.forEach(function(it) {
+    if (it.look && it.look.ghost) return;
     cx.save();
     cx.translate(it.a.x, it.a.y);
     cx.rotate(it.angle);
@@ -836,6 +916,7 @@ function structFlush() {
     cx.save();
     cx.translate(it.a.x, it.a.y);
     cx.rotate(it.angle);
+    if (it.look && it.look.ghost) cx.globalAlpha = 0.4;
     var total = it.len + it.e0 + it.e1;
     if (it.val === EDGE_MAGIC_WALL) {
       cx.shadowColor = "rgba(170,110,255,0.95)";
@@ -857,9 +938,15 @@ function structFlush() {
     cx.arc(j.x, j.y, thick / 2, 0, Math.PI * 2);
     cx.fill();
   });
+  bars.forEach(function(it) {
+    if (it.look && it.look.overlay === "secret") structOverlayRect(it, "#ba68c8", 1.7);
+    else if (it.look && it.look.overlay === "illusion") structOverlayRect(it, "#26c6da", 1.7);
+  });
   doors.forEach(function(it) {
     structDrawDoorNow(it.a, it.b, it.val, it.meta, it.opened, it.key);
+    if (it.look && it.look.overlay === "secret") structOverlayRect({ a: it.a, angle: it.angle, len: it.len, e0: 0, e1: 0 }, "#ba68c8", 1.9);
   });
+  forces.forEach(structDrawForce);
 }
 function structDrawDoorNow(a, b, val, meta, opened, key) {
   meta = meta || {};
