@@ -330,5 +330,6 @@ function drawEdges() {
       }
       cx.restore();
     });
+    structFlush();
     structScheduleAnim();
   }

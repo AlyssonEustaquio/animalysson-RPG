@@ -731,7 +731,64 @@ function structDrawPost(x, y, size, material) {
   cx.strokeRect(-size / 2, -size / 2, size, size);
   cx.restore();
 }
+var structQueue = [];
 function drawStructureSegment(a, b, val, meta, opened, key) {
+  structQueue.push({ a: a, b: b, val: val, meta: meta || {}, opened: opened, key: key });
+}
+function structFlush() {
+  var queue = structQueue;
+  structQueue = [];
+  var bars = [], doors = [], thick = CELL * 0.2;
+  queue.forEach(function(it) {
+    var dx = it.b.x - it.a.x, dy = it.b.y - it.a.y, len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 0.5) return;
+    if (isDoorEdge(it.val)) {
+      doors.push(it);
+      return;
+    }
+    it.len = len;
+    it.angle = Math.atan2(dy, dx);
+    it.material = structMaterialForEdge(it.val, it.meta);
+    var touchA = structTouchMaterial(it.a, it.key), touchB = structTouchMaterial(it.b, it.key);
+    it.e0 = touchA ? thick / 2 : 0;
+    it.e1 = touchB ? thick / 2 : 0;
+    it.mixA = touchA && touchA !== it.material ? touchA : null;
+    it.mixB = touchB && touchB !== it.material ? touchB : null;
+    bars.push(it);
+  });
+  var outline = Math.max(0.9, 1.4 / zoom);
+  bars.forEach(function(it) {
+    cx.save();
+    cx.translate(it.a.x, it.a.y);
+    cx.rotate(it.angle);
+    cx.fillStyle = "rgba(10,8,6,0.92)";
+    cx.fillRect(-it.e0 - outline, -thick / 2 - outline, it.len + it.e0 + it.e1 + outline * 2, thick + outline * 2);
+    cx.restore();
+  });
+  bars.forEach(function(it) {
+    cx.save();
+    cx.translate(it.a.x, it.a.y);
+    cx.rotate(it.angle);
+    var total = it.len + it.e0 + it.e1;
+    if (it.val === EDGE_MAGIC_WALL) {
+      cx.shadowColor = "rgba(170,110,255,0.95)";
+      cx.shadowBlur = 8 / zoom;
+    }
+    cx.fillStyle = structPattern(it.material) || "#777";
+    cx.fillRect(-it.e0, -thick / 2, total, thick);
+    cx.shadowBlur = 0;
+    var fade = Math.min(total * 0.5, CELL * 0.6);
+    if (it.mixA) cx.drawImage(structBarJoinStrip(it.mixA, false, fade, thick), -it.e0, -thick / 2, fade, thick);
+    if (it.mixB) cx.drawImage(structBarJoinStrip(it.mixB, true, fade, thick), it.len + it.e1 - fade, -thick / 2, fade, thick);
+    cx.fillStyle = "rgba(255,255,255,0.14)";
+    cx.fillRect(-it.e0, -thick / 2, total, Math.max(0.7, thick * 0.1));
+    cx.restore();
+  });
+  doors.forEach(function(it) {
+    structDrawDoorNow(it.a, it.b, it.val, it.meta, it.opened, it.key);
+  });
+}
+function structDrawDoorNow(a, b, val, meta, opened, key) {
   meta = meta || {};
   var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy);
   if (len < 0.5) return;
@@ -743,13 +800,6 @@ function drawStructureSegment(a, b, val, meta, opened, key) {
   cx.save();
   cx.translate(a.x, a.y);
   cx.rotate(angle);
-  if (!door) {
-    var joinA = structTouchMaterial(a, key), joinB = structTouchMaterial(b, key);
-    var mixA = !!joinA && joinA !== material, mixB = !!joinB && joinB !== material;
-    structFillBar(len, wallThick, material, glow, !mixA, !mixB, mixA ? joinA : null, mixB ? joinB : null);
-    cx.restore();
-    return;
-  }
   var progress = structDoorProgress(key, opened);
   cx.restore();
   structDrawPost(a.x, a.y, wallThick * 1.25, structTouchMaterial(a, key) || material);
