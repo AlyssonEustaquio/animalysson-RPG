@@ -122,9 +122,15 @@ function edgeBlocksVision(val, edge) {
 function blocksVisionBetween(x0, y0, x1, y1) {
     if (x0 === x1 && y0 === y1) return false;
     var sightA = { x: (x0 + 0.5) * CELL, y: (y0 + 0.5) * CELL }, sightB = { x: (x1 + 0.5) * CELL, y: (y1 + 0.5) * CELL };
-    if ((state.customEdges || []).some(function(e) {
-      return edgeBlocksVision(e.val, { custom: e }) && segmentCrosses(sightA, sightB, { x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 });
-    })) return true;
+    var sMinX = Math.min(sightA.x, sightB.x), sMaxX = Math.max(sightA.x, sightB.x);
+    var sMinY = Math.min(sightA.y, sightB.y), sMaxY = Math.max(sightA.y, sightB.y);
+    var customList = state.customEdges || [];
+    for (var ci = 0; ci < customList.length; ci++) {
+      var ce = customList[ci];
+      // Rejeição rápida por caixa delimitadora antes do teste de interseção.
+      if (ce.x1 < sMinX && ce.x2 < sMinX || ce.x1 > sMaxX && ce.x2 > sMaxX || ce.y1 < sMinY && ce.y2 < sMinY || ce.y1 > sMaxY && ce.y2 > sMaxY) continue;
+      if (edgeBlocksVision(ce.val, { custom: ce }) && segmentCrosses(sightA, sightB, { x: ce.x1, y: ce.y1 }, { x: ce.x2, y: ce.y2 })) return true;
+    }
     if (isCellWall(x1, y1)) return true;
     if (y0 === y1) {
       var vertical = { dir: "v", xEdge: x1 > x0 ? x1 : x0, y: y0 };

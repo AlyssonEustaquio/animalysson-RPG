@@ -208,8 +208,20 @@ function draw() {
       cx.fillText(distanceLabel, mid.x, mid.y - 8 / zoom);
     }
     cx.restore();
-    updateDetailPanel();
+    // No modo jogador o painel de detalhes (escondido no menu) era reconstruído via innerHTML
+    // a cada quadro. Agora só é refeito quando o token selecionado realmente mudou.
+    if (appMode === "editor") {
+      detailPanelSig = null;
+      updateDetailPanel();
+    } else {
+      var sig = selected ? [selected.id, selected.nome, selected.hp, selected.hpMax, selected.morto, selected.x, selected.y, selected.percepcaoPassiva].join("|") : "";
+      if (sig !== detailPanelSig) {
+        detailPanelSig = sig;
+        updateDetailPanel();
+      }
+    }
   }
+var detailPanelSig = null;
 function drawEdges() {
     structBeginFrame();
     var lw = Math.max(2.5, 3.5 / zoom);

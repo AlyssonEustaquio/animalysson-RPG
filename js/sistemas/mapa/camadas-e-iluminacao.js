@@ -816,25 +816,33 @@ function creativeTorchIntensityAtDistance(distance) {
 function creativeIsInsideBaseLightSquare(dx, dy) {
   return Math.abs(dx) <= 1.000001 && Math.abs(dy) <= 1.000001;
 }
-function creativeGetCellLightIntensity(x, y, viewer) {
+function creativeGetCellLightIntensity(x, y, viewer, losToViewer) {
   if (!creativeIsDarkCell(x, y)) return 1;
   var best = 0, player = viewer || (typeof currentPlayer === "function" ? currentPlayer() : null);
   if (player && player.tipo === "player") {
     var baseDx = x - Number(player.x), baseDy = y - Number(player.y);
     var baseDistance = Math.sqrt(baseDx * baseDx + baseDy * baseDy);
-    if (Math.abs(baseDx) < 0.001 && Math.abs(baseDy) < 0.001) best = 0.2;
-    else if (creativeIsInsideBaseLightSquare(baseDx, baseDy) && hasLOS(player.x, player.y, x, y)) best = 0.15;
-    if (creativeGetActiveTorchItem(player) && hasLOS(player.x, player.y, x, y)) {
-      best = Math.max(best, creativeTorchIntensityAtDistance(baseDistance));
+    // Só calcula linha de visão quando a célula está ao alcance (<= 6) da luz do jogador.
+    if (baseDistance <= 6) {
+      var los = losToViewer;
+      if (los === undefined) los = hasLOS(player.x, player.y, x, y);
+      if (Math.abs(baseDx) < 0.001 && Math.abs(baseDy) < 0.001) best = 0.2;
+      else if (los && creativeIsInsideBaseLightSquare(baseDx, baseDy)) best = 0.15;
+      if (los && creativeGetActiveTorchItem(player)) best = Math.max(best, creativeTorchIntensityAtDistance(baseDistance));
     }
   }
-  (state && Array.isArray(state.lights) ? state.lights : []).forEach(function(light) {
-    if (!light || !hasLOS(Number(light.x), Number(light.y), x, y)) return;
+  var lights = state && Array.isArray(state.lights) ? state.lights : [];
+  for (var i = 0; i < lights.length; i++) {
+    var light = lights[i];
+    if (!light) continue;
     var dx = x - Number(light.x), dy = y - Number(light.y), distance = Math.sqrt(dx * dx + dy * dy);
     var radius = Math.max(0, Number(light.radius) || 0);
+    // Fora de 2x o raio a intensidade é sempre 0: não gasta linha de visão.
+    if (!(distance <= radius || radius > 0 && distance <= radius * 2)) continue;
+    if (!hasLOS(Number(light.x), Number(light.y), x, y)) continue;
     if (distance <= radius) best = Math.max(best, 1);
-    else if (radius > 0 && distance <= radius * 2) best = Math.max(best, Math.max(.1, 1 - .9 * ((distance - radius) / radius)));
-  });
+    else best = Math.max(best, Math.max(.1, 1 - .9 * ((distance - radius) / radius)));
+  }
   return best;
 }
 function creativeGetCellIllumination(x, y, viewer) {
@@ -846,7 +854,7 @@ function creativeCellVisibleToPlayer(x, y, px, py) {
   if (x < 0 || y < 0 || x >= COLS || y >= ROWS || px < 0 || py < 0) return false;
   if (x === px && y === py) return true;
   if (!hasLOS(px, py, x, y)) return false;
-  return creativeGetCellLightIntensity(x, y, currentPlayer()) > 0;
+  return creativeGetCellLightIntensity(x, y, currentPlayer(), true) > 0;
 }
 function creativeApplyLayerToolDown(event, world, cell) {
   if (tool === "transition") return creativePlaceTransitionPoint(cell);
@@ -1099,32 +1107,69 @@ currentPlayer = function() {
   return creativeBaseCurrentPlayer();
 };
 var creativeBaseDrawFogAndLight = drawFogAndLight;
+/* Cache da visibilidade (modo jogador). Antes, a cada quadro era feita uma linha de visão
+   para CADA célula da tela (e duas vezes). Agora a máscara só é recalculada quando algo
+   que a afeta muda: posição do jogador, nível, tocha, luzes, estruturas (save) ou tela. */
+var creativeVisCache = null, creativeVisVersion = 0;
+function creativeInvalidateVisibility() { creativeVisVersion++; creativeVisCache = null; }
+var creativeBaseSaveForVisibility = save;
+save = function() { creativeInvalidateVisibility(); return creativeBaseSaveForVisibility.apply(this, arguments); };
+var creativeBaseInvalidateTorchCache = creativeInvalidateTorchCache;
+creativeInvalidateTorchCache = function() { creativeInvalidateVisibility(); return creativeBaseInvalidateTorchCache.apply(this, arguments); };
+function creativeVisibilityKey(player, torch) {
+  var lights = state.lights || [];
+  return [creativeVisVersion, creativeLevelId(), player ? player.x : -1, player ? player.y : -1,
+    torch ? 1 : 0, lights.length, (state.customEdges || []).length, COLS, ROWS].join("|");
+}
+function creativeGetVisibilityMask(player, bounds) {
+  var torch = player ? creativeGetActiveTorchItem(player) : null;
+  var key = creativeVisibilityKey(player, torch);
+  var now = Date.now();
+  var c = creativeVisCache;
+  if (c && c.owner === state && c.key === key && now - c.t < 700 &&
+      bounds.x0 >= c.x0 && bounds.y0 >= c.y0 && bounds.x1 <= c.x1 && bounds.y1 <= c.y1) return c;
+  // Região calculada com margem, para não recalcular a cada deslocamento da câmera.
+  var pad = 4;
+  var x0 = Math.max(0, bounds.x0 - pad), y0 = Math.max(0, bounds.y0 - pad);
+  var x1 = Math.min(COLS - 1, bounds.x1 + pad), y1 = Math.min(ROWS - 1, bounds.y1 + pad);
+  var w = x1 - x0 + 1, h = y1 - y0 + 1;
+  var visible = new Uint8Array(w * h), darkness = new Float32Array(w * h);
+  var px = player ? Number(player.x) : -1, py = player ? Number(player.y) : -1;
+  if (player && px >= 0 && py >= 0) {
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
+      var i = (y - y0) * w + (x - x0);
+      var los = x === px && y === py ? true : hasLOS(px, py, x, y);
+      if (!los) continue;
+      var dark = creativeIsDarkCell(x, y);
+      var intensity = dark ? creativeGetCellLightIntensity(x, y, player, los) : 1;
+      if (!(x === px && y === py) && !(intensity > 0)) continue;
+      visible[i] = 1;
+      if (dark) darkness[i] = Math.max(0, Math.min(1, 1 - intensity));
+    }
+  }
+  creativeVisCache = { owner: state, key: key, t: now, x0: x0, y0: y0, x1: x1, y1: y1, w: w, visible: visible, darkness: darkness };
+  return creativeVisCache;
+}
 drawFogAndLight = function(viewW, viewH) {
   if (isHexMap() || appMode === "editor") return creativeBaseDrawFogAndLight(viewW, viewH);
   var player = typeof currentPlayer === "function" ? currentPlayer() : null;
-  var px = player ? Number(player.x) : -1, py = player ? Number(player.y) : -1;
   var bounds = visibleCellBounds(viewW, viewH);
   var x0 = Math.max(0, Math.floor(Number(bounds.x0) || 0));
   var y0 = Math.max(0, Math.floor(Number(bounds.y0) || 0));
   var x1 = Math.min(COLS - 1, Math.ceil(Number(bounds.x1) || 0));
   var y1 = Math.min(ROWS - 1, Math.ceil(Number(bounds.y1) || 0));
   if (x1 < x0 || y1 < y0) return;
+  var mask = creativeGetVisibilityMask(player, { x0: x0, y0: y0, x1: x1, y1: y1 });
+  var fogArr = showFog && state.fog ? state.fog : null;
+  var lastStyle = "";
   for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
-    var visible = player && isCurrentlyVisible(x, y, px, py, creativeGetVisibilityRadius(player, x, y));
-    if (!visible) {
-      var fogged = showFog && state.fog && state.fog[idx(x, y)];
-      cx.fillStyle = fogged ? "rgba(0,0,0,1)" : "rgba(0,0,0,.90)";
-      cx.fillRect(x * CELL, y * CELL, CELL + .5, CELL + .5);
-      continue;
-    }
-    if (creativeIsDarkCell(x, y)) {
-      var intensity = creativeGetCellLightIntensity(x, y, player);
-      var darkness = Math.max(0, Math.min(1, 1 - intensity));
-      if (darkness > 0) {
-        cx.fillStyle = "rgba(0,0,0," + darkness.toFixed(3) + ")";
-        cx.fillRect(x * CELL, y * CELL, CELL + .5, CELL + .5);
-      }
-    }
+    var i = (y - mask.y0) * mask.w + (x - mask.x0);
+    var style = null;
+    if (!mask.visible[i]) style = fogArr && fogArr[idx(x, y)] ? "rgba(0,0,0,1)" : "rgba(0,0,0,.90)";
+    else if (mask.darkness[i] > 0) style = "rgba(0,0,0," + mask.darkness[i].toFixed(3) + ")";
+    if (!style) continue;
+    if (style !== lastStyle) { cx.fillStyle = style; lastStyle = style; }
+    cx.fillRect(x * CELL, y * CELL, CELL + .5, CELL + .5);
   }
 };
 var creativeBaseIsTokenVisible = isTokenVisible;
