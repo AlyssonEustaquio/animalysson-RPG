@@ -59,7 +59,64 @@ function findVisiblePath(start, goal, token, allowUnseenForExit) {
     }
     return null;
   }
+var pendingEdgeAction = null;
+function edgeApproachCells(edge, world) {
+    var cells = [];
+    function add(x, y) {
+      x = Math.floor(x);
+      y = Math.floor(y);
+      if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return;
+      if (!cells.some(function(c) { return c.x === x && c.y === y; })) cells.push({ x: x, y: y });
+    }
+    if (edge && edge.custom) {
+      var e = edge.custom, ax = Number(e.x1), ay = Number(e.y1), bx = Number(e.x2), by = Number(e.y2);
+      var dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy, len = Math.sqrt(len2) || 1;
+      var t = len2 ? Math.max(0, Math.min(1, ((world.x - ax) * dx + (world.y - ay) * dy) / len2)) : 0;
+      var mx = ax + dx * t, my = ay + dy * t, nx = -dy / len, ny = dx / len;
+      add((mx + nx * CELL * 0.5) / CELL, (my + ny * CELL * 0.5) / CELL);
+      add((mx - nx * CELL * 0.5) / CELL, (my - ny * CELL * 0.5) / CELL);
+    } else if (edge && edge.dir === "h") {
+      add(edge.x, edge.yEdge - 1);
+      add(edge.x, edge.yEdge);
+    } else if (edge && edge.dir === "v") {
+      add(edge.xEdge - 1, edge.y);
+      add(edge.xEdge, edge.y);
+    }
+    return cells;
+  }
+function runPendingEdgeAction(player) {
+    var pending = pendingEdgeAction;
+    pendingEdgeAction = null;
+    if (!pending || !player) return;
+    if (!pending.cells.some(function(c) { return c.x === player.x && c.y === player.y; })) return;
+    pending.fn();
+  }
+// No modo Jogador o personagem anda até ficar ao lado da porta/estrutura e só então a interação acontece.
+function approachEdgeThen(edge, world, fn) {
+    if (appMode === "editor" || isHexMap()) { fn(); return; }
+    var player = currentPlayer();
+    if (!player) { fn(); return; }
+    var cells = edgeApproachCells(edge, world);
+    if (!cells.length) { fn(); return; }
+    if (cells.some(function(c) { return c.x === player.x && c.y === player.y; })) {
+      pendingEdgeAction = null;
+      fn();
+      return;
+    }
+    if (typeof actionLocked === "function" && actionLocked()) return;
+    var best = null, bestLen = Infinity;
+    cells.forEach(function(c) {
+      var path = findVisiblePath({ x: player.x, y: player.y }, c, player, false);
+      if (path && path.length < bestLen) { best = c; bestLen = path.length; }
+    });
+    if (!best || !startClickMove(best)) {
+      if (typeof combatToast === "function") combatToast("Não há caminho até este ponto.");
+      return;
+    }
+    pendingEdgeAction = { cells: cells, fn: fn };
+  }
 function startClickMove(destination, exitAfterArrival) {
+    pendingEdgeAction = null;
     var player = currentPlayer();
     if (!player || isHexMap() || !destination) return false;
     if (typeof actionLocked === "function" && actionLocked()) return false;
@@ -207,6 +264,7 @@ function stopKeyMove() {
     keysHeld = {};
     clickMoveExitPending = false;
     worldTravelPos = null;
+    pendingEdgeAction = null;
   }
 function keyMoveFrame(now) {
     keyMoveRaf = null;
@@ -222,6 +280,7 @@ function keyMoveFrame(now) {
         var dir = heldDirection();
         var next = hexMode ? pickHexKeyStep(pl) : dir ? pickKeyStep(pl, dir) : clickMovePath.length ? clickMovePath.shift() : null;
         if (!next) {
+          if (!hexMode && pendingEdgeAction && !dir && clickMovePath.length === 0) runPendingEdgeAction(pl);
           if (!hexMode && clickMoveExitPending && clickMovePath.length === 0) {
             clickMoveExitPending = false;
             if (returnToWorldMapFromExit()) return;

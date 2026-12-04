@@ -148,24 +148,26 @@ function onPointerDown(e) {
       var edge2 = isHexMap() ? null : customEdgeAt(world.x, world.y) || nearestEdge(world.x, world.y);
       var ev = edge2 ? getEdgeVal(edge2) : EDGE_NONE;
       if (edge2 && edge2.custom) {
-        interactWithEdge(edge2);
+        approachEdgeThen(edge2, world, function() { interactWithEdge(edge2); });
         return;
       }
       var gx = world.x / CELL, gy = world.y / CELL;
       var fx = Math.abs(gx - Math.round(gx)), fy = Math.abs(gy - Math.round(gy));
       var nearLine = !isHexMap() && Math.min(fx, fy) < 0.12;
       if (nearLine && (ev === EDGE_DOOR_C || ev === EDGE_DOOR_O)) {
-        setDoorRunValue(edge2, doorRunIsClosed(edge2) ? EDGE_DOOR_O : EDGE_DOOR_C);
-        save();
-        draw();
+        approachEdgeThen(edge2, world, function() {
+          setDoorRunValue(edge2, doorRunIsClosed(edge2) ? EDGE_DOOR_O : EDGE_DOOR_C);
+          save();
+          draw();
+        });
         return;
       }
       if (nearLine && isDoorEdge(ev)) {
-        interactWithEdge(edge2);
+        approachEdgeThen(edge2, world, function() { interactWithEdge(edge2); });
         return;
       }
       if (nearLine && (ev === EDGE_SECRET_WALL || ev === EDGE_ILLUSION_WALL || ev === EDGE_FORCE_WALL || ev === EDGE_MAGIC_WALL || ev === EDGE_MURO)) {
-        interactWithEdge(edge2);
+        approachEdgeThen(edge2, world, function() { interactWithEdge(edge2); });
         return;
       }
       var hit = null;
@@ -178,16 +180,9 @@ function onPointerDown(e) {
           break;
         }
       }
-      selected = hit;
+      // No modo Jogador o próprio personagem não é selecionável e o clique nele não abre a ficha.
+      selected = hit && hit.tipo === "player" && appMode !== "editor" ? null : hit;
       if (hit) {
-        // No modo Jogador, clicar no próprio token abre a ficha/editora do personagem.
-        // No modo Editor, o clique continua selecionando o token para inspeção sem sair do mapa.
-        if (hit.tipo === "player" && appMode !== "editor") {
-          if (typeof switchView === "function") {
-            switchView("character");
-            return;
-          }
-        }
         if (appMode === "editor" && hit.tipo !== "player") {
           drag = { moveToken: hit, fromX: hit.x, fromY: hit.y };
         }

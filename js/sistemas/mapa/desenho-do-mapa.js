@@ -150,6 +150,7 @@ function draw() {
     }
     if (!isHexMap() && (showFog || typeof creativeHasDarkness === "function" && creativeHasDarkness())) drawFogAndLight(W, H);
     if (!isHexMap() && typeof creativeDrawLights === "function") creativeDrawLights(W, H);
+    if (appMode !== "editor" && selected && selected.tipo === "player") selected = null;
     if (selected && !isTokenVisible(selected)) selected = null;
     state.tokens.forEach(function(t) {
       if (isTokenVisible(t)) drawToken(t, t === selected);
