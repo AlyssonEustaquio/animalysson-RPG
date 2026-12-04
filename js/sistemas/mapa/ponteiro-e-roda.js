@@ -49,6 +49,10 @@ function onPointerDown(e) {
       placeLocalPortal(cell);
       return;
     }
+    if (tool === "editStructure" && !isHexMap() && pillarNear(world.x, world.y)) {
+      openPillarEditor(pillarNear(world.x, world.y));
+      return;
+    }
     if (tool === "editStructure") {
       var structureEdge = customEdgeAt(world.x, world.y, Math.max(8 / zoom, CELL * 0.18));
       if (!structureEdge) {
@@ -94,6 +98,17 @@ function onPointerDown(e) {
     }
     if (!isHexMap() && tool === "investigateMechanism") {
       investigateEdgeMechanism(customEdgeAt(world.x, world.y) || nearestEdge(world.x, world.y));
+      setTool("select");
+      return;
+    }
+    if (!isHexMap() && tool === "damageStructure" && pillarNear(world.x, world.y)) {
+      var hitPillar = ensurePillarMeta(pillarNear(world.x, world.y));
+      damageObject(hitPillar, "pilar", function() {
+        var pi = state.pillars.indexOf(hitPillar);
+        if (pi >= 0) state.pillars.splice(pi, 1);
+      });
+      save();
+      draw();
       setTool("select");
       return;
     }

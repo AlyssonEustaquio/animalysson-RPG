@@ -210,6 +210,26 @@ function pillarIndex(vx, vy) {
     for (var i = 0; i < list.length; i++) if (list[i].x === vx && list[i].y === vy) return i;
     return -1;
   }
+function pillarNear(wx, wy, tolerance) {
+    var list = state && state.pillars, best = null, bestD = tolerance == null ? Math.max(pillarRadius() * 1.6, 10 / zoom) : tolerance;
+    if (!Array.isArray(list)) return null;
+    list.forEach(function(p) {
+      var d = Math.sqrt(Math.pow(wx - p.x * CELL, 2) + Math.pow(wy - p.y * CELL, 2));
+      if (d < bestD) { bestD = d; best = p; }
+    });
+    return best;
+  }
+function ensurePillarMeta(p) {
+    if (p.material && p.hp != null) return p;
+    var base = makeStructureMeta("pedra", "pillar", 2);
+    if (!p.material) p.material = base.material;
+    if (p.ac == null) p.ac = base.ac;
+    if (p.hp == null) p.hp = base.hp;
+    if (p.maxHp == null) p.maxHp = p.hp;
+    if (p.threshold == null) p.threshold = base.threshold;
+    p.kind = "pillar";
+    return p;
+  }
 function togglePillarAt(vx, vy) {
     if (isHexMap() || vx < 0 || vy < 0 || vx > COLS || vy > ROWS) return false;
     if (!Array.isArray(state.pillars)) state.pillars = [];
@@ -247,10 +267,19 @@ function drawPillars(viewW, viewH) {
       cx.save();
       cx.beginPath();
       cx.arc(x, y, r, 0, Math.PI * 2);
-      var g = cx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-      g.addColorStop(0, "#b9b4aa");
-      g.addColorStop(1, "#5d5952");
-      cx.fillStyle = g;
+      var pat = p.material && typeof structPattern === "function" && typeof structMaterialKey === "function" ? structPattern(structMaterialKey(p.material, "pedra")) : null;
+      if (pat) cx.fillStyle = pat;
+      else {
+        var g0 = cx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+        g0.addColorStop(0, "#b9b4aa");
+        g0.addColorStop(1, "#5d5952");
+        cx.fillStyle = g0;
+      }
+      cx.fill();
+      var shade = cx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.05, x, y, r);
+      shade.addColorStop(0, "rgba(255,255,255,0.28)");
+      shade.addColorStop(1, "rgba(0,0,0,0.38)");
+      cx.fillStyle = shade;
       cx.fill();
       cx.lineWidth = Math.max(1, 1.6 / zoom);
       cx.strokeStyle = "rgba(15,12,10,0.9)";

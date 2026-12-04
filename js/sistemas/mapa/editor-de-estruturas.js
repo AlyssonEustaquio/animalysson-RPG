@@ -318,3 +318,83 @@ function openCellWallEditor(cell) {
     actions.appendChild(saveBtn);
     dlg.panel.appendChild(actions);
   }
+function openPillarEditor(pillar) {
+    if (!pillar) return;
+    ensurePillarMeta(pillar);
+    var dlg = createPortalDialog("Editar pilar", "Edite somente este pilar (vértice " + pillar.x + ", " + pillar.y + "). Ajuste o material e a resistência dele. O pilar bloqueia apenas a visão e a passagem em diagonal.");
+    if (!dlg) return;
+    dlg.panel.style.width = "min(520px,100%)";
+    dlg.panel.style.maxHeight = "88%";
+    dlg.panel.style.overflow = "auto";
+    var form = document.createElement("div");
+    form.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0 16px;";
+    function field(label, value, type) {
+      var wrap = document.createElement("label");
+      wrap.style.cssText = "display:flex;flex-direction:column;gap:4px;font-size:12px;color:#d5d9e2;";
+      var span = document.createElement("span");
+      span.textContent = label;
+      wrap.appendChild(span);
+      var input = document.createElement(type === "select" ? "select" : "input");
+      if (type !== "select") input.type = type || "text";
+      input.style.cssText = "width:100%;min-width:0;box-sizing:border-box;padding:8px;border:1px solid #555d6c;border-radius:6px;background:#252a34;color:#fff;";
+      if (type === "select") Object.keys(OBJECT_MATERIALS).forEach(function(k) {
+        var o = document.createElement("option");
+        o.value = k;
+        o.textContent = OBJECT_MATERIALS[k].label;
+        input.appendChild(o);
+      });
+      input.value = value == null ? "" : String(value);
+      wrap.appendChild(input);
+      form.appendChild(wrap);
+      return input;
+    }
+    var material = field("Material", OBJECT_MATERIALS[pillar.material] ? pillar.material : "pedra", "select");
+    var ac = field("Classe de Armadura (CA)", pillar.ac, "number");
+    var hp = field("Pontos de Vida (PV)", pillar.hp, "number");
+    var maxHp = field("PV máximo", pillar.maxHp == null ? pillar.hp : pillar.maxHp, "number");
+    var threshold = field("Limiar de dano", pillar.threshold, "number");
+    material.addEventListener("change", function() {
+      var base = OBJECT_MATERIALS[material.value] || OBJECT_MATERIALS.pedra;
+      ac.value = base.ac;
+      hp.value = base.hp * 2;
+      maxHp.value = base.hp * 2;
+      threshold.value = base.threshold * 1.5;
+    });
+    dlg.panel.appendChild(form);
+    var actions = document.createElement("div");
+    actions.className = "mp-portal-dialog-actions";
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancelar";
+    cancel.onclick = function() { closePortalDialog(dlg.overlay); };
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "danger";
+    remove.textContent = "Remover pilar";
+    remove.onclick = function() {
+      var i = state.pillars.indexOf(pillar);
+      if (i >= 0) state.pillars.splice(i, 1);
+      save();
+      draw();
+      closePortalDialog(dlg.overlay);
+    };
+    var saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "primary";
+    saveBtn.textContent = "Salvar alterações";
+    saveBtn.onclick = function() {
+      pillar.kind = "pillar";
+      pillar.material = material.value;
+      pillar.ac = Math.max(0, Number(ac.value) || 0);
+      pillar.hp = Math.max(0, Number(hp.value) || 0);
+      pillar.maxHp = Math.max(0, Number(maxHp.value) || pillar.hp);
+      pillar.threshold = Math.max(0, Number(threshold.value) || 0);
+      save();
+      draw();
+      closePortalDialog(dlg.overlay);
+    };
+    actions.appendChild(remove);
+    actions.appendChild(cancel);
+    actions.appendChild(saveBtn);
+    dlg.panel.appendChild(actions);
+  }

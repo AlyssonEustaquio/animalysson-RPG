@@ -355,7 +355,7 @@ function creativeEnsureLevelState(source) {
     if (token.luz == null || !Number.isFinite(Number(token.luz))) token.luz = Math.max(0, Number(lightRadius) || 0);
     else token.luz = Math.max(0, Math.min(30, Number(token.luz)));
   });
-  source.pillars = (Array.isArray(source.pillars) ? source.pillars : []).filter(function(p) { return p && isFinite(Number(p.x)) && isFinite(Number(p.y)); }).map(function(p) { return { x: Math.max(0, Math.min(COLS, Math.round(Number(p.x)))), y: Math.max(0, Math.min(ROWS, Math.round(Number(p.y)))) }; });
+  source.pillars = (Array.isArray(source.pillars) ? source.pillars : []).filter(function(p) { return p && isFinite(Number(p.x)) && isFinite(Number(p.y)); }).map(function(p) { return Object.assign({}, p, { x: Math.max(0, Math.min(COLS, Math.round(Number(p.x)))), y: Math.max(0, Math.min(ROWS, Math.round(Number(p.y)))) }); });
   if (!Array.isArray(source.traps)) source.traps = [];
   source.traps = source.traps.filter(function(trap) { return trap && isFinite(Number(trap.x)) && isFinite(Number(trap.y)); });
   if (!Array.isArray(source.lightZones)) source.lightZones = [];
