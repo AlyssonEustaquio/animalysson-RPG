@@ -16,6 +16,7 @@ var MECHANISM_TYPES = {
   magicArch: { label: "Arco mágico / passagem ilusória", icon: "⤴", description: "Atravessar o arco teletransporta a vítima para outro ponto." },
   phaseDoor: { label: "Porta de fase / passagem unidirecional", icon: "⇥", description: "Transfere a vítima para outro ponto e funciona em apenas um sentido." },
   oneWay: { label: "Passagem de mão única", icon: "⇥", description: "Fecha a passagem atrás do personagem." },
+  movingWall: { label: "Parede móvel (muda de lugar)", icon: "▥", description: "Uma parede se desloca de um tile para outro (e pode voltar). Gatilho: abrir porta, pisar num tile, alavanca na própria parede ou outro mecanismo." },
   remoteWall: { label: "Alavanca / mecanismo remoto", icon: "⚙", description: "Alterna uma parede em outra coordenada do mapa." },
   falseFloor: { label: "Piso instável / sala móvel", icon: "≋", description: "Desloca a vítima para um tile adjacente livre e pode causar dano." },
   heavingFloor: { label: "Piso oscilante / câmara agitada", icon: "∿", description: "O piso se move sob os personagens, causando dano e deslocamento." },
@@ -116,6 +117,65 @@ function mechanismApplyArea(trap, token, type) {
   });
   return { affected: affected.length, damage: total };
 }
+function mechanismMovingWallCell(trap) {
+  if (trap && trap.type === "movingWall") {
+    if (trap.wallMoved) return { x: Number(trap.targetX) || 0, y: Number(trap.targetY) || 0 };
+    return { x: Number(trap.wallX != null ? trap.wallX : trap.x) || 0, y: Number(trap.wallY != null ? trap.wallY : trap.y) || 0 };
+  }
+  return { x: Number(trap.x), y: Number(trap.y) };
+}
+var mechanismWallFx = null;
+function mechanismStartWallFx(from, to) {
+  mechanismWallFx = { from: from, to: to, t0: performance.now() };
+  (function tick() {
+    if (!mechanismWallFx) return;
+    if (performance.now() - mechanismWallFx.t0 > 900) { mechanismWallFx = null; draw(); return; }
+    draw();
+    requestAnimationFrame(tick);
+  })();
+}
+function mechanismMoveWall(trap, token) {
+  var atOrigin = !trap.wallMoved;
+  var origin = { x: Number(trap.wallX != null ? trap.wallX : trap.x) || 0, y: Number(trap.wallY != null ? trap.wallY : trap.y) || 0 };
+  var dest = { x: Number(trap.targetX) || 0, y: Number(trap.targetY) || 0 };
+  var from = atOrigin ? origin : dest, to = atOrigin ? dest : origin;
+  if (from.x === to.x && from.y === to.y) return "Nada se move: o destino é o mesmo tile da parede.";
+  if (!Array.isArray(state.walls) || state.walls.length !== COLS * ROWS) state.walls = makeGrid(0);
+  if (!Array.isArray(state.wallMeta) || state.wallMeta.length !== COLS * ROWS) state.wallMeta = makeArr(COLS * ROWS, null);
+  var fi = idx(from.x, from.y), ti = idx(to.x, to.y);
+  if (!state.walls[fi]) return "O mecanismo range, mas a parede que deveria se mover não está mais lá.";
+  if (state.walls[ti]) return "O mecanismo range, mas o caminho da parede está bloqueado.";
+  state.walls[ti] = state.walls[fi];
+  state.wallMeta[ti] = state.wallMeta[fi] || { kind: "trapWall", material: "pedra", ac: 17, hp: 27, maxHp: 27, threshold: 10, trapCreated: true };
+  state.walls[fi] = 0;
+  state.wallMeta[fi] = null;
+  trap.wallMoved = !trap.wallMoved;
+  var pushed = 0;
+  (state.tokens || []).forEach(function(other) {
+    if (!other || other.morto || other.x !== to.x || other.y !== to.y) return;
+    var free = mechanismFindFreeCell(to.x, to.y, 3, other);
+    if (free) { other.x = free.x; other.y = free.y; pushed++; }
+  });
+  mechanismStartWallFx(from, to);
+  return "Com um estrondo, a parede de pedra desliza para outro lugar!" + (pushed ? " " + pushed + " criatura(s) foram empurradas." : "");
+}
+var mechanismChainDepth = 0;
+function mechanismRunChain(source, token, fromX, fromY) {
+  if (!source || mechanismChainDepth >= 4) return;
+  mechanismChainDepth++;
+  try {
+    mechanismEnsureState().slice().forEach(function(item) {
+      if (item && item !== source && item.active && item.trigger === "chain" && item.chainFrom === source.id) mechanismActivate(item, token, fromX, fromY);
+    });
+  } finally { mechanismChainDepth--; }
+}
+function mechanismSeesCell(px, py, cell) {
+  if (!isCellWall(cell.x, cell.y)) return hasLOS(px, py, cell.x, cell.y);
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(function(d) {
+    var nx = cell.x + d[0], ny = cell.y + d[1];
+    return nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && !isCellWall(nx, ny) && hasLOS(px, py, nx, ny);
+  });
+}
 function mechanismActivate(trap, token, fromX, fromY) {
   if (!trap || !token || !trap.active) return { stop: false };
   var type = trap.type, message = trap.message || "";
@@ -205,7 +265,11 @@ function mechanismActivate(trap, token, fromX, fromY) {
       } else if (state.wallMeta) state.wallMeta[idx(rx, ry)] = null;
     }
     message = message || "O mecanismo remoto range e altera a parede em outra parte da sala.";
+  } else if (type === "movingWall") {
+    var wallMessage = mechanismMoveWall(trap, token);
+    message = trap.message || wallMessage;
   }
+  mechanismRunChain(trap, token, fromX, fromY);
   save(); draw();
   if (message) appAlertMessage("msg-armadilha-" + trap.id, message);
   return { stop: stop || !!token.morto || Number(token.hp) === 0 };
@@ -223,7 +287,11 @@ function mechanismTriggerAt(x, y, fromX, fromY, token) {
   return { triggered: triggered, stop: stop };
 }
 function mechanismFindAt(x, y) {
-  return mechanismEnsureState().find(function(trap) { return trap && Number(trap.x) === Number(x) && Number(trap.y) === Number(y); }) || null;
+  return mechanismEnsureState().find(function(trap) {
+    if (!trap) return false;
+    var p = trap.trigger === "wall" ? mechanismMovingWallCell(trap) : { x: Number(trap.x), y: Number(trap.y) };
+    return p.x === Number(x) && p.y === Number(y);
+  }) || null;
 }
 function mechanismEdgeKey(edge) {
   if (!edge) return null;
@@ -261,6 +329,10 @@ function mechanismEdgeMidpoint(edge) {
   return { x: Number(edge.xEdge) * CELL, y: (Number(edge.y) + .5) * CELL };
 }
 function mechanismTrapPosition(trap) {
+  if (trap && trap.trigger === "wall") {
+    var wc = mechanismMovingWallCell(trap);
+    return { x: (wc.x + .5) * CELL, y: (wc.y + .5) * CELL, cell: { x: wc.x, y: wc.y } };
+  }
   var edge = trap && trap.edgeKey ? mechanismResolveEdgeKey(trap.edgeKey) : null;
   if (edge) {
     var mid = mechanismEdgeMidpoint(edge);
@@ -330,7 +402,7 @@ function mechanismDiscoverNearby(player, radius) {
     if (!trap || !trap.active || !trap.hidden || trap.discovered) return;
     var pos = mechanismTrapPosition(trap), targetCell = pos.cell;
     var distance = Math.max(Math.abs(Number(targetCell.x) - Number(player.x)), Math.abs(Number(targetCell.y) - Number(player.y)));
-    if (distance > radius || !hasLOS(player.x, player.y, targetCell.x, targetCell.y) || passive < Number(trap.dcDetection || 15)) return;
+    if (distance > radius || !mechanismSeesCell(player.x, player.y, targetCell) || passive < Number(trap.dcDetection || 15)) return;
     trap.discovered = true; found.push(trap.name || (MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit).label);
   });
   if (found.length) {
@@ -347,7 +419,7 @@ function mechanismSearchAt(cell) {
     if (!trap || !trap.active || !trap.hidden || trap.discovered) return;
     var targetCell = mechanismTrapPosition(trap).cell;
     var distance = Math.max(Math.abs(Number(targetCell.x) - cell.x), Math.abs(Number(targetCell.y) - cell.y));
-    if (distance <= 3 && hasLOS(cell.x, cell.y, targetCell.x, targetCell.y) && roll >= Number(trap.dcDetection || 15)) { trap.discovered = true; found.push(trap.name || (MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit).label); }
+    if (distance <= 3 && mechanismSeesCell(cell.x, cell.y, targetCell) && roll >= Number(trap.dcDetection || 15)) { trap.discovered = true; found.push(trap.name || (MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit).label); }
   });
   save(); draw();
   appAlertMessage("mechanism-search", found.length ? "Armadilhas encontradas: " + found.join(", ") + "." : "Você não encontrou armadilhas nesta área.");
@@ -363,6 +435,9 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
   var old = existing || null, type = old && MECHANISM_TYPES[old.type] ? old.type : attachedEdge ? "trappedDoor" : "pit";
   var escFn = typeof esc === "function" ? esc : function(v) { return String(v == null ? "" : v).replace(/[&<>\"']/g, function(c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '\"': "&quot;", "'": "&#39;" })[c]; }); };
   var options = Object.keys(MECHANISM_TYPES).map(function(key) { return '<option value="' + key + '"' + (type === key ? ' selected' : '') + '>' + escFn(MECHANISM_TYPES[key].label) + '</option>'; }).join("");
+  var chainOptions = mechanismEnsureState().filter(function(item) { return item && (!old || item.id !== old.id); }).map(function(item) {
+    return '<option value="' + escFn(item.id) + '"' + (old && old.chainFrom === item.id ? ' selected' : '') + '>' + escFn((item.name || (MECHANISM_TYPES[item.type] || MECHANISM_TYPES.pit).label) + " (" + (Number(item.x) + 1) + "," + (Number(item.y) + 1) + ")") + '</option>';
+  }).join("") || '<option value="">(crie outro mecanismo antes)</option>';
   var layer = document.createElement("div"); layer.className = "mp-mechanism-overlay";
   layer.innerHTML = '<section class="mp-mechanism-dialog" role="dialog" aria-modal="true" aria-label="Configurar armadilha ou mecanismo">' +
     '<h3>' + (old ? "Editar mecanismo" : "Criar armadilha ou mecanismo") + '</h3>' +
@@ -370,7 +445,10 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     '<form id="mp-mechanism-form"><div class="mp-mechanism-grid">' +
     '<label class="mp-mechanism-field full">Nome<input name="name" maxlength="60" value="' + escFn(old && old.name || MECHANISM_TYPES[type].label) + '"></label>' +
     '<label class="mp-mechanism-field full">Tipo de mecanismo<select name="type">' + options + '</select></label>' +
-    '<label class="mp-mechanism-field">Gatilho<select name="trigger"><option value="step"' + (!old || old.trigger === "step" ? " selected" : "") + '>Ao pisar no tile</option><option value="interact"' + (old && old.trigger === "interact" ? " selected" : "") + '>Ao interagir com o tile</option><option value="door"' + ((attachedEdge || old && old.trigger === "door") ? " selected" : "") + '>Ao abrir esta porta</option></select></label>' +
+    '<label class="mp-mechanism-field">Gatilho<select name="trigger"><option value="step"' + (!old || old.trigger === "step" ? " selected" : "") + '>Ao pisar no tile</option><option value="interact"' + (old && old.trigger === "interact" ? " selected" : "") + '>Ao interagir com o tile</option><option value="door"' + ((attachedEdge || old && old.trigger === "door") ? " selected" : "") + '>Ao abrir esta porta</option><option value="wall'+ (old && old.trigger === "wall" ? '" selected' : '"') + '>Ao interagir com a própria parede (alavanca)</option><option value="chain'+ (old && old.trigger === "chain" ? '" selected' : '"') + '>Quando outro mecanismo disparar</option></select></label>' +
+    '<label class="mp-mechanism-field mp-mw-chain" style="display:none">Disparado pelo mecanismo<select name="chainFrom">' + chainOptions + '</select></label>' +
+    '<label class="mp-mechanism-field mp-mw-only" style="display:none">Parede: coluna atual<input name="wallX" type="number" min="1" max="' + COLS + '" value="' + escFn(old && old.wallX != null ? Number(old.wallX) + 1 : cell.x + 1) + '"></label>' +
+    '<label class="mp-mechanism-field mp-mw-only" style="display:none">Parede: linha atual<input name="wallY" type="number" min="1" max="' + ROWS + '" value="' + escFn(old && old.wallY != null ? Number(old.wallY) + 1 : cell.y + 1) + '"></label>' +
     '<label class="mp-mechanism-field">Dano principal<input name="damage" value="' + escFn(old && old.damage || mechanismDefaultDamage(type)) + '" placeholder="Ex.: 5d10"></label>' +
     '<label class="mp-mechanism-field">Dano de veneno<input name="poisonDamage" value="' + escFn(old && old.poisonDamage || "4d10") + '"></label>' +
     '<label class="mp-mechanism-field">Raio de efeito (tiles)<input name="radius" type="number" min="1" max="8" value="' + escFn(old && old.radius || 2) + '"></label>' +
@@ -380,11 +458,18 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     '<label class="mp-mechanism-field">Linha alvo<input name="targetY" type="number" min="1" max="' + ROWS + '" value="' + escFn(old && old.targetY != null ? Number(old.targetY) + 1 : cell.y + 1) + '"></label>' +
     '<label class="mp-mechanism-field">Descrição quando dispara<textarea name="message" maxlength="240">' + escFn(old && old.message || "") + '</textarea></label>' +
     '<div class="mp-mechanism-field"><label class="mp-mechanism-check"><input type="checkbox" name="hidden"' + (!old || old.hidden !== false ? ' checked' : '') + '> Oculta para jogadores</label><label class="mp-mechanism-check"><input type="checkbox" name="once"' + (!old || old.once !== false ? ' checked' : '') + '> Dispara uma única vez</label><label class="mp-mechanism-check"><input type="checkbox" name="armed"' + (!old || old.active !== false ? ' checked' : '') + '> Mecanismo armado</label><label class="mp-mechanism-check"><input type="checkbox" name="poisoned"' + (old && old.poisoned ? ' checked' : '') + '> Dardos também envenenados</label></div>' +
-    '</div><div class="mp-mechanism-note">Para armadilhar uma porta, clique diretamente sobre a linha dela com esta ferramenta e use o gatilho “Ao abrir esta porta”. Para a parede atrás de quem acionou, escolha “Parede que surge atrás”. Para alterar uma parede distante, escolha “Alavanca / mecanismo remoto” e informe a coluna e a linha alvo.</div>' +
+    '</div><div class="mp-mechanism-note">Para armadilhar uma porta, clique diretamente sobre a linha dela com esta ferramenta e use o gatilho “Ao abrir esta porta”. Para a parede atrás de quem acionou, escolha “Parede que surge atrás”. Para alterar uma parede distante, escolha “Alavanca / mecanismo remoto” e informe a coluna e a linha alvo. Em “Parede móvel”, informe a coluna/linha atual da parede e o destino em “Coluna alvo/Linha alvo”: ela se desloca para lá e, se o mecanismo não for de uso único, volta no próximo acionamento. Com o gatilho “própria parede”, o jogador clica na parede para acioná-la.</div>' +
     '<div class="mp-mechanism-actions">' + (old ? '<button type="button" class="danger" data-action="delete">Excluir</button>' : '') + '<button type="button" data-action="cancel">Cancelar</button><button type="submit" class="primary">Salvar mecanismo</button></div></form></section>';
   R.querySelector("#mp-root").appendChild(layer);
   var form = layer.querySelector("#mp-mechanism-form");
   var typeSelect = form.elements.type, damageInput = form.elements.damage, previousType = type;
+  function refreshMechanismFields() {
+    layer.querySelectorAll(".mp-mw-only").forEach(function(el) { el.style.display = typeSelect.value === "movingWall" ? "" : "none"; });
+    layer.querySelectorAll(".mp-mw-chain").forEach(function(el) { el.style.display = form.elements.trigger.value === "chain" ? "" : "none"; });
+  }
+  typeSelect.addEventListener("change", refreshMechanismFields);
+  form.elements.trigger.addEventListener("change", refreshMechanismFields);
+  refreshMechanismFields();
   typeSelect.addEventListener("change", function() { if (!old || damageInput.value === mechanismDefaultDamage(previousType)) damageInput.value = mechanismDefaultDamage(typeSelect.value); previousType = typeSelect.value; });
   layer.addEventListener("click", function(event) {
     if (event.target === layer || event.target.closest('[data-action="cancel"]')) layer.remove();
@@ -401,7 +486,12 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     var record = old || { id: "trap-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), x: cell.x, y: cell.y, active: true, triggered: false, triggerCount: 0 };
     record.name = String(data.get("name") || MECHANISM_TYPES[selectedType].label).trim().slice(0, 60);
     record.type = selectedType;
-    record.trigger = data.get("trigger") === "door" ? "door" : data.get("trigger") === "interact" ? "interact" : "step";
+    var chosenTrigger = String(data.get("trigger") || "step");
+    record.trigger = ["step", "interact", "door", "wall", "chain"].indexOf(chosenTrigger) >= 0 ? chosenTrigger : "step";
+    record.chainFrom = record.trigger === "chain" ? String(data.get("chainFrom") || "") : null;
+    record.wallX = Math.max(0, Math.min(COLS - 1, (Number(data.get("wallX")) || 1) - 1));
+    record.wallY = Math.max(0, Math.min(ROWS - 1, (Number(data.get("wallY")) || 1) - 1));
+    if (!old || selectedType !== "movingWall") record.wallMoved = false;
     record.edgeKey = attachedEdge ? mechanismEdgeKey(attachedEdge) : old && old.edgeKey || null;
     record.damage = String(data.get("damage") || mechanismDefaultDamage(selectedType)).trim().slice(0, 20);
     record.poisonDamage = String(data.get("poisonDamage") || "4d10").trim().slice(0, 20);
@@ -422,7 +512,32 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
   });
 }
 function drawMapMechanisms() {
-  if (!state || isHexMap() || !Array.isArray(state.traps)) return;
+  if (!state || isHexMap()) return;
+  if (mechanismWallFx) {
+    var fxT = Math.min(1, (performance.now() - mechanismWallFx.t0) / 900), f = mechanismWallFx;
+    var gx = f.from.x + (f.to.x - f.from.x) * fxT, gy = f.from.y + (f.to.y - f.from.y) * fxT;
+    cx.save();
+    cx.fillStyle = "rgba(210,200,185," + (0.55 * (1 - fxT)).toFixed(3) + ")";
+    cx.fillRect(f.from.x * CELL, f.from.y * CELL, CELL, CELL);
+    cx.fillStyle = "rgba(255,230,160," + (0.5 * (1 - fxT)).toFixed(3) + ")";
+    cx.fillRect(f.to.x * CELL, f.to.y * CELL, CELL, CELL);
+    cx.fillStyle = "rgba(120,112,100," + (0.8 * (1 - fxT)).toFixed(3) + ")";
+    cx.fillRect(gx * CELL, gy * CELL, CELL, CELL);
+    cx.restore();
+  }
+  if (appMode === "editor" && Array.isArray(state.traps)) state.traps.forEach(function(t) {
+    if (!t || t.type !== "movingWall") return;
+    var a = { x: Number(t.wallX != null ? t.wallX : t.x), y: Number(t.wallY != null ? t.wallY : t.y) }, b = { x: Number(t.targetX) || 0, y: Number(t.targetY) || 0 };
+    cx.save();
+    cx.setLineDash([6 / zoom, 4 / zoom]);
+    cx.lineWidth = Math.max(1.5, 2 / zoom);
+    cx.strokeStyle = "#4dd0e1"; cx.strokeRect(a.x * CELL + 2, a.y * CELL + 2, CELL - 4, CELL - 4);
+    cx.strokeStyle = "#ffb74d"; cx.strokeRect(b.x * CELL + 2, b.y * CELL + 2, CELL - 4, CELL - 4);
+    cx.strokeStyle = "rgba(255,255,255,.7)";
+    cx.beginPath(); cx.moveTo((a.x + .5) * CELL, (a.y + .5) * CELL); cx.lineTo((b.x + .5) * CELL, (b.y + .5) * CELL); cx.stroke();
+    cx.restore();
+  });
+  if (!Array.isArray(state.traps)) return;
   mechanismEnsureState().forEach(function(trap) {
     if (!trap || (appMode !== "editor" && !trap.active && !trap.opened)) return;
     if (appMode !== "editor" && trap.hidden && !trap.discovered) return;
@@ -448,7 +563,7 @@ function mechanismPreDoorAction(edge) {
   var key = mechanismEdgeKey(edge), player = currentPlayer();
   if (!key || !player || player.morto) return false;
   var trap = mechanismEnsureState().find(function(item) {
-    return item && item.active && item.trigger === "door" && item.edgeKey === key && (item.discovered || !item.hidden);
+    return item && item.active && item.type !== "movingWall" && item.trigger === "door" && item.edgeKey === key && (item.discovered || !item.hidden);
   });
   if (!trap) return false;
   var result = mechanismDisarmAt(trap, player);
@@ -488,6 +603,16 @@ onPointerDown = function(event) {
     if (player) {
       var point = screenToWorld(event.clientX - rectPlayer.left, event.clientY - rectPlayer.top), cellPlayer = worldToCell(point.x, point.y);
       var trap = mechanismFindAt(cellPlayer.x, cellPlayer.y);
+      if (trap && trap.trigger === "wall" && trap.active && (trap.discovered || !trap.hidden) && isCellWall(cellPlayer.x, cellPlayer.y)) {
+        var leverCells = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(function(d) { return { x: cellPlayer.x + d[0], y: cellPlayer.y + d[1] }; }).filter(function(c) {
+          return c.x >= 0 && c.y >= 0 && c.x < COLS && c.y < ROWS && !isCellWall(c.x, c.y);
+        });
+        approachCellsThen(leverCells, function() {
+          var actor = currentPlayer();
+          if (actor && !actor.morto && trap.active) mechanismActivate(trap, actor, actor.x, actor.y);
+        });
+        return;
+      }
       if (trap && (trap.discovered || !trap.hidden) && Math.abs(player.x - cellPlayer.x) <= 0 && Math.abs(player.y - cellPlayer.y) <= 0) {
         mechanismDisarmAt(trap, player); return;
       }
@@ -516,7 +641,7 @@ performActiveSecretSearch = function(cell) {
     if (!trap || !trap.active || !trap.hidden || trap.discovered) return;
     var targetCell = mechanismTrapPosition(trap).cell;
     var distance = Math.max(Math.abs(Number(targetCell.x) - cell.x), Math.abs(Number(targetCell.y) - cell.y));
-    if (distance <= 3 && hasLOS(cell.x, cell.y, targetCell.x, targetCell.y) && roll >= Number(trap.dcDetection || 15)) {
+    if (distance <= 3 && mechanismSeesCell(cell.x, cell.y, targetCell) && roll >= Number(trap.dcDetection || 15)) {
       trap.discovered = true;
       found.push(trap.name || (MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit).label);
     }

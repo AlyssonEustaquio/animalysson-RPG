@@ -141,7 +141,7 @@ function normalizeMapState(s) {
       t.x = Math.max(0, Math.min(COLS - 1, Math.round(Number(t.x))));
       t.y = Math.max(0, Math.min(ROWS - 1, Math.round(Number(t.y))));
       if (t.active == null) t.active = true;
-      if (["step", "interact", "door"].indexOf(t.trigger) < 0) t.trigger = "step";
+      if (["step", "interact", "door", "wall", "chain"].indexOf(t.trigger) < 0) t.trigger = "step";
       return t;
     });
     return s;

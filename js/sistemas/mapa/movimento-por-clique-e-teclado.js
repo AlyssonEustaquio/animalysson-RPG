@@ -96,8 +96,12 @@ function approachEdgeThen(edge, world, fn) {
     if (appMode === "editor" || isHexMap()) { fn(); return; }
     var player = currentPlayer();
     if (!player) { fn(); return; }
-    var cells = edgeApproachCells(edge, world);
-    if (!cells.length) { fn(); return; }
+    approachCellsThen(edgeApproachCells(edge, world), fn);
+  }
+// Anda até uma das células indicadas (vizinhas ao alvo) e só então executa fn.
+function approachCellsThen(cells, fn) {
+    var player = currentPlayer();
+    if (!player || !cells.length) { fn(); return; }
     if (cells.some(function(c) { return c.x === player.x && c.y === player.y; })) {
       pendingEdgeAction = null;
       fn();
