@@ -147,6 +147,18 @@ function onPointerDown(e) {
     if (tool === "select") {
       var edge2 = isHexMap() ? null : customEdgeAt(world.x, world.y) || nearestEdge(world.x, world.y);
       var ev = edge2 ? getEdgeVal(edge2) : EDGE_NONE;
+      if (!isHexMap()) {
+        // Porta aberta: clicar na folha da porta interage; clicar no vão apenas move o personagem.
+        var leafEdge = findOpenDoorLeafAt(world.x, world.y);
+        if (leafEdge) {
+          approachEdgeThen(leafEdge, world, function() { activateDoorEdge(leafEdge); });
+          return;
+        }
+        if (edge2 && isDoorEdge(ev) && doorEdgeIsOpen(edge2)) {
+          edge2 = null;
+          ev = EDGE_NONE;
+        }
+      }
       if (edge2 && edge2.custom) {
         approachEdgeThen(edge2, world, function() { interactWithEdge(edge2); });
         return;

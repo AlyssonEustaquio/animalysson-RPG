@@ -129,3 +129,51 @@ function doorRunIsClosed(edge) {
       return edgeBlocks(getEdgeVal(part), part);
     });
   }
+
+// ---- Porta aberta: só a folha da porta (desenhada perpendicular à linha) é clicável.
+// O vão da porta (a passagem sobre a linha) deixa de ser alvo de clique e vira movimento.
+function doorEdgeIsOpen(edge) {
+    if (!edge) return false;
+    var val = getEdgeVal(edge), meta = getEdgeMeta(edge);
+    if (!isDoorEdge(val)) return false;
+    return val === EDGE_DOOR_O || val === EDGE_SECRET_DOOR_O || !!(meta && meta.open);
+  }
+function activateDoorEdge(edge) {
+    var val = getEdgeVal(edge);
+    if (!edge.custom && (val === EDGE_DOOR_C || val === EDGE_DOOR_O)) {
+      setDoorRunValue(edge, doorRunIsClosed(edge) ? EDGE_DOOR_O : EDGE_DOOR_C);
+      save();
+      draw();
+    } else interactWithEdge(edge);
+  }
+function findOpenDoorLeafAt(wx, wy) {
+    if (!state || isHexMap()) return null;
+    var best = null, bestD = CELL * 0.18;
+    var wallThick = CELL * 0.2;
+    function consider(edge, a, b) {
+      if (!doorEdgeIsOpen(edge)) return;
+      var val = getEdgeVal(edge), meta = getEdgeMeta(edge);
+      if ((val === EDGE_SECRET_DOOR_C || val === EDGE_SECRET_DOOR_O) && appMode !== "editor" && !(meta && meta.detected)) return;
+      var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy);
+      if (len < 0.5) return;
+      var ux = dx / len, uy = dy / len;
+      // Mesma geometria de structDrawDoorNow: dobradiça em a + 0,45 espessura, folha girada +90°.
+      var hx = a.x + ux * wallThick * 0.45, hy = a.y + uy * wallThick * 0.45;
+      var leaf = len - wallThick * 0.9, nx = -uy, ny = ux;
+      var ex = hx + nx * leaf, ey = hy + ny * leaf;
+      var sx = ex - hx, sy = ey - hy, l2 = sx * sx + sy * sy;
+      var t = l2 ? Math.max(0, Math.min(1, ((wx - hx) * sx + (wy - hy) * sy) / l2)) : 0;
+      var px = hx + sx * t, py = hy + sy * t;
+      var d = Math.sqrt((wx - px) * (wx - px) + (wy - py) * (wy - py));
+      if (d < bestD) { bestD = d; best = edge; }
+    }
+    var cx0 = Math.floor(wx / CELL), cy0 = Math.floor(wy / CELL);
+    for (var yy = cy0 - 1; yy <= cy0 + 2; yy++) for (var xx = cx0 - 1; xx <= cx0 + 2; xx++) {
+      if (xx >= 0 && xx < COLS && yy >= 0 && yy <= ROWS) consider({ dir: "h", x: xx, yEdge: yy }, { x: xx * CELL, y: yy * CELL }, { x: (xx + 1) * CELL, y: yy * CELL });
+      if (xx >= 0 && xx <= COLS && yy >= 0 && yy < ROWS) consider({ dir: "v", xEdge: xx, y: yy }, { x: xx * CELL, y: yy * CELL }, { x: xx * CELL, y: (yy + 1) * CELL });
+    }
+    (state.customEdges || []).forEach(function(item) {
+      consider({ dir: "custom", custom: item }, { x: Number(item.x1), y: Number(item.y1) }, { x: Number(item.x2), y: Number(item.y2) });
+    });
+    return best;
+  }
