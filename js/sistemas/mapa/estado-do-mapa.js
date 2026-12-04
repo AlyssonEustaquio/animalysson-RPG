@@ -17,6 +17,7 @@ function defaultState() {
       hEdgeMeta: isHexMap() ? [] : makeArr(COLS * (ROWS + 1), null),
       vEdgeMeta: isHexMap() ? [] : makeArr((COLS + 1) * ROWS, null),
       customEdges: [],
+      pillars: [],
       traps: [],
       terrain: {},
       decorations: [],
@@ -134,6 +135,7 @@ function normalizeMapState(s) {
         return isFinite(Number(v));
       }) && (Number(e.x1) !== Number(e.x2) || Number(e.y1) !== Number(e.y2));
     });
+    s.pillars = (Array.isArray(s.pillars) ? s.pillars : []).filter(function(p) { return p && isFinite(Number(p.x)) && isFinite(Number(p.y)); }).map(function(p) { return { x: Math.max(0, Math.min(COLS, Math.round(Number(p.x)))), y: Math.max(0, Math.min(ROWS, Math.round(Number(p.y)))) }; });
     if (!Array.isArray(s.traps)) s.traps = [];
     s.traps = s.traps.filter(function(t) { return t && isFinite(Number(t.x)) && isFinite(Number(t.y)); }).map(function(t) {
       t.x = Math.max(0, Math.min(COLS - 1, Math.round(Number(t.x))));

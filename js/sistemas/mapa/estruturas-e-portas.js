@@ -159,7 +159,7 @@ function findOpenDoorLeafAt(wx, wy) {
       var ux = dx / len, uy = dy / len;
       // Mesma geometria de structDrawDoorNow: dobradiça em a + 0,45 espessura, folha girada +90°.
       var hx = a.x + ux * wallThick * 0.45, hy = a.y + uy * wallThick * 0.45;
-      var leaf = len - wallThick * 0.9, nx = -uy, ny = ux;
+      var leaf = len - wallThick * 0.9, sgn = doorSwingSign(meta), nx = -uy * sgn, ny = ux * sgn;
       var ex = hx + nx * leaf, ey = hy + ny * leaf;
       var sx = ex - hx, sy = ey - hy, l2 = sx * sx + sy * sy;
       var t = l2 ? Math.max(0, Math.min(1, ((wx - hx) * sx + (wy - hy) * sy) / l2)) : 0;
@@ -176,4 +176,85 @@ function findOpenDoorLeafAt(wx, wy) {
       consider({ dir: "custom", custom: item }, { x: Number(item.x1), y: Number(item.y1) }, { x: Number(item.x2), y: Number(item.y2) });
     });
     return best;
+  }
+
+// ---- Lado em que a porta abre (meta.swing: 1 = padrão, -1 = lado oposto).
+function doorSwingSign(meta) {
+    return meta && Number(meta.swing) === -1 ? -1 : 1;
+  }
+function doorSwingNormal(edge) {
+    // Direção (para swing = 1) para onde a folha aberta aponta.
+    if (edge && edge.custom) {
+      var e = edge.custom, dx = Number(e.x2) - Number(e.x1), dy = Number(e.y2) - Number(e.y1), len = Math.sqrt(dx * dx + dy * dy) || 1;
+      return { x: -dy / len, y: dx / len };
+    }
+    if (edge && edge.dir === "v") return { x: -1, y: 0 };
+    return { x: 0, y: 1 };
+  }
+function doorSwingLabels(edge) {
+    var n = doorSwingNormal(edge);
+    function name(v) {
+      if (Math.abs(v.y) >= Math.abs(v.x)) return v.y > 0 ? "para baixo (sul)" : "para cima (norte)";
+      return v.x > 0 ? "para a direita (leste)" : "para a esquerda (oeste)";
+    }
+    return [name(n), name({ x: -n.x, y: -n.y })];
+  }
+
+// ---- Pilares: objetos nos vértices dos tiles. Bloqueiam apenas a visão e a passagem em diagonal sobre o vértice.
+function pillarRadius() {
+    return CELL * 0.2;
+  }
+function pillarIndex(vx, vy) {
+    var list = state && state.pillars;
+    if (!Array.isArray(list)) return -1;
+    for (var i = 0; i < list.length; i++) if (list[i].x === vx && list[i].y === vy) return i;
+    return -1;
+  }
+function togglePillarAt(vx, vy) {
+    if (isHexMap() || vx < 0 || vy < 0 || vx > COLS || vy > ROWS) return false;
+    if (!Array.isArray(state.pillars)) state.pillars = [];
+    var i = pillarIndex(vx, vy);
+    if (i >= 0) state.pillars.splice(i, 1);
+    else state.pillars.push({ x: vx, y: vy });
+    return true;
+  }
+function pillarBlocksDiagonal(fromX, fromY, toX, toY) {
+    if (!state || !state.pillars || !state.pillars.length) return false;
+    if (Math.abs(toX - fromX) !== 1 || Math.abs(toY - fromY) !== 1) return false;
+    return pillarIndex(Math.max(fromX, toX), Math.max(fromY, toY)) >= 0;
+  }
+function pillarBlocksSight(x0, y0, x1, y1) {
+    var list = state && state.pillars;
+    if (!list || !list.length) return false;
+    var ax = (x0 + 0.5) * CELL, ay = (y0 + 0.5) * CELL, bx = (x1 + 0.5) * CELL, by = (y1 + 0.5) * CELL;
+    var r = pillarRadius(), dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    var minX = Math.min(ax, bx) - r, maxX = Math.max(ax, bx) + r, minY = Math.min(ay, by) - r, maxY = Math.max(ay, by) + r;
+    for (var i = 0; i < list.length; i++) {
+      var px = list[i].x * CELL, py = list[i].y * CELL;
+      if (px < minX || px > maxX || py < minY || py > maxY) continue;
+      var t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+      var qx = ax + dx * t - px, qy = ay + dy * t - py;
+      if (qx * qx + qy * qy < r * r) return true;
+    }
+    return false;
+  }
+function drawPillars(viewW, viewH) {
+    if (!state || isHexMap() || !state.pillars || !state.pillars.length) return;
+    var b = visibleCellBounds(viewW, viewH), r = pillarRadius();
+    state.pillars.forEach(function(p) {
+      if (p.x < b.x0 || p.x > b.x1 + 1 || p.y < b.y0 || p.y > b.y1 + 1) return;
+      var x = p.x * CELL, y = p.y * CELL;
+      cx.save();
+      cx.beginPath();
+      cx.arc(x, y, r, 0, Math.PI * 2);
+      var g = cx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+      g.addColorStop(0, "#b9b4aa");
+      g.addColorStop(1, "#5d5952");
+      cx.fillStyle = g;
+      cx.fill();
+      cx.lineWidth = Math.max(1, 1.6 / zoom);
+      cx.strokeStyle = "rgba(15,12,10,0.9)";
+      cx.stroke();
+      cx.restore();
+    });
   }

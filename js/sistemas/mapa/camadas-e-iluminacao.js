@@ -2,7 +2,7 @@
 var CREATIVE_LEVEL_DATA_KEYS = [
   "fog", "walls", "wallMeta", "hEdges", "vEdges", "hEdgeMeta", "vEdgeMeta",
   "customEdges", "terrain", "terrainPacked", "terrainHeights", "decorations",
-  "labels", "lights", "lightZones", "portals", "traps"
+  "labels", "lights", "lightZones", "portals", "traps", "pillars"
 ];
 var creativePendingTransition = null;
 var creativeLevelUiInstalled = false;
@@ -253,7 +253,7 @@ function creativeMakeEmptyLevelData(environment) {
     walls: makeGrid(0), wallMeta: makeArr(count, null),
     hEdges: makeArr(COLS * (ROWS + 1), 0), vEdges: makeArr((COLS + 1) * ROWS, 0),
     hEdgeMeta: makeArr(COLS * (ROWS + 1), null), vEdgeMeta: makeArr((COLS + 1) * ROWS, null),
-    customEdges: [], terrain: {}, terrainHeights: {}, decorations: [], labels: [], lights: [], lightZones: [], portals: [], traps: []
+    customEdges: [], terrain: {}, terrainHeights: {}, decorations: [], labels: [], lights: [], lightZones: [], portals: [], traps: [], pillars: []
   };
 }
 function creativeCaptureLevelData(source) {
@@ -293,6 +293,7 @@ function creativeRestoreLevelData(level) {
   state.lightZones = Array.isArray(data.lightZones) ? creativeClone(data.lightZones) : [];
   state.portals = Array.isArray(data.portals) ? creativeClone(data.portals) : [];
   state.traps = Array.isArray(data.traps) ? creativeClone(data.traps) : [];
+  state.pillars = Array.isArray(data.pillars) ? creativeClone(data.pillars) : [];
   state.terrainHeights = data.terrainHeights && typeof data.terrainHeights === "object" ? creativeClone(data.terrainHeights) : {};
   state.terrain = data.terrain && typeof data.terrain === "object" ? creativeClone(data.terrain) : {};
   if (data.terrainPacked) {
@@ -354,6 +355,7 @@ function creativeEnsureLevelState(source) {
     if (token.luz == null || !Number.isFinite(Number(token.luz))) token.luz = Math.max(0, Number(lightRadius) || 0);
     else token.luz = Math.max(0, Math.min(30, Number(token.luz)));
   });
+  source.pillars = (Array.isArray(source.pillars) ? source.pillars : []).filter(function(p) { return p && isFinite(Number(p.x)) && isFinite(Number(p.y)); }).map(function(p) { return { x: Math.max(0, Math.min(COLS, Math.round(Number(p.x)))), y: Math.max(0, Math.min(ROWS, Math.round(Number(p.y)))) }; });
   if (!Array.isArray(source.traps)) source.traps = [];
   source.traps = source.traps.filter(function(trap) { return trap && isFinite(Number(trap.x)) && isFinite(Number(trap.y)); });
   if (!Array.isArray(source.lightZones)) source.lightZones = [];
@@ -1119,7 +1121,7 @@ creativeInvalidateTorchCache = function() { creativeInvalidateVisibility(); retu
 function creativeVisibilityKey(player, torch) {
   var lights = state.lights || [];
   return [creativeVisVersion, creativeLevelId(), player ? player.x : -1, player ? player.y : -1,
-    torch ? 1 : 0, lights.length, (state.customEdges || []).length, COLS, ROWS].join("|");
+    torch ? 1 : 0, lights.length, (state.customEdges || []).length, (state.pillars || []).length, COLS, ROWS].join("|");
 }
 function creativeGetVisibilityMask(player, bounds) {
   var torch = player ? creativeGetActiveTorchItem(player) : null;
@@ -1212,6 +1214,7 @@ canStep = function(fromX, fromY, toX, toY, token, detectTouch) {
   if (!isHexMap()) {
     var fromHeight = creativeHeightAt(fromX, fromY), toHeight = creativeHeightAt(toX, toY);
     if (Math.abs(toHeight - fromHeight) > 1 && !(token && token.climbTerrain)) return false;
+    if (blockMove && pillarBlocksDiagonal(fromX, fromY, toX, toY)) return false;
   }
   return creativeBaseCanStep(fromX, fromY, toX, toY, token, detectTouch);
 };

@@ -171,6 +171,7 @@ function hasLOS(x0, y0, x1, y1) {
     }
     if (x0 === x1 && y0 === y1) return true;
     if (isCellWall(x1, y1) && !(x1 === x0 && y1 === y0)) return false;
+    if (pillarBlocksSight(x0, y0, x1, y1)) return false;
     var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
     var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
     var err = dx - dy;

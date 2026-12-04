@@ -106,6 +106,12 @@ function onPointerDown(e) {
       setTool("select");
       return;
     }
+    if (!isHexMap() && tool === "pillar" && appMode === "editor") {
+      togglePillarAt(Math.max(0, Math.min(COLS, Math.round(world.x / CELL))), Math.max(0, Math.min(ROWS, Math.round(world.y / CELL))));
+      save();
+      draw();
+      return;
+    }
     if (tool === "wall") {
       drag = { wall: true, val: 1 };
       applyWallBrush(cell.x, cell.y, 1, 0);

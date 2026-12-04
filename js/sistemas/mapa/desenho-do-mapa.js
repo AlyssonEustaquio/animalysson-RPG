@@ -122,6 +122,7 @@ function draw() {
     if (showWalls && !isHexMap()) {
       drawEdges();
     }
+    if (!isHexMap()) drawPillars(W, H);
     if (showGrid) {
       cx.strokeStyle = "rgba(255,255,255,0.50)";
       cx.lineWidth = 1 / zoom;

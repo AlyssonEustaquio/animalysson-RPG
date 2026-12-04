@@ -35,11 +35,11 @@ function openStructureEditor(edge) {
     var STRUCT = ["material", "ac", "hp", "maxHp", "threshold"];
     var KIND_FIELDS = {
       muro: ["material", "ac", "hp", "maxHp", "threshold"],
-      porta: STRUCT.concat(["open"]),
-      secretDoor: STRUCT.concat(["dcDetection", "dcMechanism", "mechanismHint", "detected", "mechanismKnown", "open"]),
+      porta: STRUCT.concat(["open", "swing"]),
+      secretDoor: STRUCT.concat(["dcDetection", "dcMechanism", "mechanismHint", "detected", "mechanismKnown", "open", "swing"]),
       secretWall: STRUCT.concat(["dcDetection", "dcMechanism", "mechanismHint", "detected", "mechanismKnown", "open"]),
-      lockedDoor: STRUCT.concat(["lockDC", "dcForce", "lockComplexity", "keyName", "arcaneLock", "open"]),
-      jammedDoor: STRUCT.concat(["dcForce", "barred", "open"]),
+      lockedDoor: STRUCT.concat(["lockDC", "dcForce", "lockComplexity", "keyName", "arcaneLock", "open", "swing"]),
+      jammedDoor: STRUCT.concat(["dcForce", "barred", "open", "swing"]),
       illusionWall: ["dcDetection", "detected"],
       forceWall: [],
       magicWall: ["ac", "hp", "maxHp", "threshold"]
@@ -123,6 +123,15 @@ function openStructureEditor(edge) {
     var detected = field("Já detectado", "detected", oldMeta.detected, "checkbox");
     var mechanismKnown = field("Mecanismo descoberto", "mechanismKnown", oldMeta.mechanismKnown, "checkbox");
     var opened = field("Aberta", "open", oldMeta.open, "checkbox");
+    var swingLabels = doorSwingLabels(edge);
+    var swingSel = field("Lado em que a porta abre", "swing", "", "select");
+    [[1, "Abre " + swingLabels[0]], [-1, "Abre " + swingLabels[1]]].forEach(function(o) {
+      var opt = document.createElement("option");
+      opt.value = String(o[0]);
+      opt.textContent = o[1];
+      swingSel.appendChild(opt);
+    });
+    swingSel.value = String(doorSwingSign(oldMeta));
     dlg.panel.appendChild(form);
     var note = document.createElement("p");
     dlg.panel.appendChild(note);
@@ -183,6 +192,7 @@ function openStructureEditor(edge) {
       if (has("arcaneLock")) m.arcaneLock = arcane.checked;
       if (has("detected")) m.detected = detected.checked;
       if (has("mechanismKnown")) m.mechanismKnown = mechanismKnown.checked;
+      if (has("swing")) m.swing = Number(swingSel.value) === -1 ? -1 : 1;
       m.open = has("open") ? opened.checked : false;
       m.locked = k === "lockedDoor" || k === "jammedDoor";
       var isOpen = !!m.open;
@@ -206,6 +216,10 @@ function openStructureEditor(edge) {
       }
       setEdgeVal(edge, vals[k]);
       setEdgeMeta(edge, m);
+      if (has("swing") && !edge.custom) getDoorRun(edge).forEach(function(part) {
+        var pm = getEdgeMeta(part);
+        if (pm && part !== edge) pm.swing = m.swing;
+      });
       save();
       draw();
       closePortalDialog(dlg.overlay);

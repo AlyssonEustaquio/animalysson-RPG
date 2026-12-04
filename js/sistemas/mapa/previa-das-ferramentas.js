@@ -111,6 +111,20 @@ function drawToolPreview() {
       }
       return;
     }
+    if (tool === "pillar") {
+      var pv = snapGridPoint(previewPointer.x, previewPointer.y), exists = pillarIndex(Math.round(pv.x / CELL), Math.round(pv.y / CELL)) >= 0;
+      cx.save();
+      cx.beginPath();
+      cx.arc(pv.x, pv.y, pillarRadius(), 0, Math.PI * 2);
+      cx.fillStyle = exists ? "rgba(239,83,80,0.45)" : "rgba(200,195,185,0.55)";
+      cx.fill();
+      cx.setLineDash([4 / zoom, 3 / zoom]);
+      cx.lineWidth = Math.max(1.5, 2 / zoom);
+      cx.strokeStyle = exists ? "#ff5252" : "#ffffff";
+      cx.stroke();
+      cx.restore();
+      return;
+    }
     var lineTools = ["muro", "porta", "paredeSecreta", "portaSecreta", "portaTrancada", "portaEmperrada", "paredeIlusoria", "muralhaForca", "paredeMagica"];
     if (lineTools.indexOf(tool) >= 0) {
       var target = snapGridPoint(previewPointer.x, previewPointer.y);

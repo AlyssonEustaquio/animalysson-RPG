@@ -968,7 +968,7 @@ function structDrawDoorNow(a, b, val, meta, opened, key) {
   cx.translate(a.x, a.y);
   cx.rotate(angle);
   var leaf = len - wallThick * 0.9;
-  var swing = progress * Math.PI / 2;
+  var swing = progress * Math.PI / 2 * doorSwingSign(meta);
   cx.globalAlpha = 1;
   if (progress > 0.02) {
     cx.fillStyle = "rgba(0,0,0,0.22)";
