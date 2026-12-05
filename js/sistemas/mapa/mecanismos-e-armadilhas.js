@@ -119,8 +119,12 @@ function mechanismApplyArea(trap, token, type) {
 }
 function mechanismMovingWallCell(trap) {
   if (trap && trap.type === "movingWall") {
-    if (trap.wallMoved) return { x: Number(trap.targetX) || 0, y: Number(trap.targetY) || 0 };
-    return { x: Number(trap.wallX != null ? trap.wallX : trap.x) || 0, y: Number(trap.wallY != null ? trap.wallY : trap.y) || 0 };
+    var cfg = mechanismWallConfig(trap), p = trap.wallMoved ? cfg.dest : cfg.origin;
+    if (cfg.kind === "muro") {
+      var mid = mechanismMuroMid(cfg.dir, p.x, p.y, cfg.len), c = worldToCell(mid.x, mid.y);
+      return { x: Math.max(0, Math.min(COLS - 1, c.x)), y: Math.max(0, Math.min(ROWS - 1, c.y)) };
+    }
+    return { x: p.x, y: p.y };
   }
   return { x: Number(trap.x), y: Number(trap.y) };
 }
@@ -134,30 +138,221 @@ function mechanismStartWallFx(from, to) {
     requestAnimationFrame(tick);
   })();
 }
-function mechanismMoveWall(trap, token) {
-  var atOrigin = !trap.wallMoved;
-  var origin = { x: Number(trap.wallX != null ? trap.wallX : trap.x) || 0, y: Number(trap.wallY != null ? trap.wallY : trap.y) || 0 };
-  var dest = { x: Number(trap.targetX) || 0, y: Number(trap.targetY) || 0 };
-  var from = atOrigin ? origin : dest, to = atOrigin ? dest : origin;
+/* ===== Parede móvel: versão parede (tile) e muro (linha), com movimento gradual ===== */
+var mechanismAnims = [], mechanismAnimRunning = false;
+function mechanismInvalidateVision() { if (typeof creativeInvalidateVisibility === "function") creativeInvalidateVisibility(); }
+function mechanismWallConfig(trap) {
+  var dur = trap.duration == null || trap.duration === "" ? 3 : Number(trap.duration);
+  return {
+    kind: trap.wallKind === "muro" ? "muro" : "parede",
+    dir: trap.muroDir === "v" ? "v" : "h",
+    len: Math.max(1, Math.min(20, Math.round(Number(trap.muroLen) || 1))),
+    origin: { x: Number(trap.wallX != null ? trap.wallX : trap.x) || 0, y: Number(trap.wallY != null ? trap.wallY : trap.y) || 0 },
+    dest: { x: Number(trap.targetX) || 0, y: Number(trap.targetY) || 0 },
+    duration: isFinite(dur) ? Math.max(0, Math.min(120, dur)) : 3
+  };
+}
+function mechanismMuroSegs(dir, x, y, len, ox, oy) {
+  var list = [];
+  for (var i = 0; i < len; i++) list.push(dir === "h" ? { dir: "h", x: x + ox + i, yEdge: y + oy } : { dir: "v", xEdge: x + ox, y: y + oy + i });
+  return list;
+}
+function mechanismMuroInBounds(e) {
+  return e.dir === "h" ? e.x >= 0 && e.x < COLS && e.yEdge >= 0 && e.yEdge <= ROWS : e.xEdge >= 0 && e.xEdge <= COLS && e.y >= 0 && e.y < ROWS;
+}
+function mechanismMuroClamp(cfg) {
+  var len = Math.max(1, Math.min(cfg.dir === "h" ? COLS : ROWS, cfg.len));
+  function c(p) {
+    return cfg.dir === "h" ? { x: Math.max(0, Math.min(COLS - len, Math.round(p.x))), y: Math.max(0, Math.min(ROWS, Math.round(p.y))) } : { x: Math.max(0, Math.min(COLS, Math.round(p.x))), y: Math.max(0, Math.min(ROWS - len, Math.round(p.y))) };
+  }
+  return { dir: cfg.dir, len: len, origin: c(cfg.origin), dest: c(cfg.dest) };
+}
+function mechanismMuroPoints(dir, x, y, len, shiftX, shiftY) {
+  var sx = shiftX || 0, sy = shiftY || 0;
+  return dir === "h" ? { a: { x: (x + sx) * CELL, y: (y + sy) * CELL }, b: { x: (x + sx + len) * CELL, y: (y + sy) * CELL } } : { a: { x: (x + sx) * CELL, y: (y + sy) * CELL }, b: { x: (x + sx) * CELL, y: (y + sy + len) * CELL } };
+}
+function mechanismMuroMid(dir, x, y, len) {
+  var p = mechanismMuroPoints(dir, x, y, len);
+  return { x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 };
+}
+// Posição escolhida no mapa -> muro (centraliza o grupo no ponteiro). key: "wall" = origem, "target" = destino.
+function mechanismMuroDragResult(cfg, key, world) {
+  var dir = cfg.dir, o = { x: cfg.origin.x, y: cfg.origin.y }, d = { x: cfg.dest.x, y: cfg.dest.y };
+  function place(nd) {
+    var along = (nd === "h" ? world.x : world.y) / CELL - cfg.len / 2, across = (nd === "h" ? world.y : world.x) / CELL;
+    return nd === "h" ? { x: Math.round(along), y: Math.round(across) } : { x: Math.round(across), y: Math.round(along) };
+  }
+  if (key === "wall") {
+    var nd = nearestEdge(world.x, world.y).dir, delta = { x: d.x - o.x, y: d.y - o.y };
+    o = place(nd);
+    if (nd !== dir) { dir = nd; d = { x: o.x + delta.x, y: o.y + delta.y }; }
+  } else d = place(dir);
+  return mechanismMuroClamp({ dir: dir, len: cfg.len, origin: o, dest: d });
+}
+function mechanismHiddenCell(x, y) {
+  if (!mechanismAnims.length) return false;
+  for (var i = 0; i < mechanismAnims.length; i++) { var a = mechanismAnims[i]; if (a.kind === "parede" && a.cell.x === x && a.cell.y === y) return true; }
+  return false;
+}
+function mechanismEdgeHidden(edge) {
+  if (!mechanismAnims.length || !edge || edge.custom) return false;
+  for (var i = 0; i < mechanismAnims.length; i++) {
+    var a = mechanismAnims[i];
+    if (a.kind !== "muro" || a.dir !== edge.dir) continue;
+    for (var j = 0; j < a.segs.length; j++) {
+      var s = a.segs[j];
+      if (edge.dir === "h" ? s.x === edge.x && s.yEdge === edge.yEdge : s.xEdge === edge.xEdge && s.y === edge.y) return true;
+    }
+  }
+  return false;
+}
+function mechanismEase(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+function mechanismPushTokensFrom(cell) {
+  (state.tokens || []).forEach(function(other) {
+    if (!other || other.morto || other.x !== cell.x || other.y !== cell.y) return;
+    var free = mechanismFindFreeCell(cell.x, cell.y, 3, other);
+    if (free) { other.x = free.x; other.y = free.y; }
+  });
+}
+function mechanismMoveWall(trap, token, instant) {
+  if (!trap) return "";
+  if (trap.wallMoving && mechanismAnims.some(function(a) { return a.trap === trap; })) return "";
+  trap.wallMoving = false;
+  var cfg = mechanismWallConfig(trap);
+  return cfg.kind === "muro" ? mechanismMoveMuro(trap, cfg, instant) : mechanismMoveTile(trap, cfg, instant);
+}
+function mechanismMoveTile(trap, cfg, instant) {
+  var atOrigin = !trap.wallMoved, from = atOrigin ? cfg.origin : cfg.dest, to = atOrigin ? cfg.dest : cfg.origin;
   if (from.x === to.x && from.y === to.y) return "Nada se move: o destino é o mesmo tile da parede.";
   if (!Array.isArray(state.walls) || state.walls.length !== COLS * ROWS) state.walls = makeGrid(0);
   if (!Array.isArray(state.wallMeta) || state.wallMeta.length !== COLS * ROWS) state.wallMeta = makeArr(COLS * ROWS, null);
-  var fi = idx(from.x, from.y), ti = idx(to.x, to.y);
+  var fi = idx(from.x, from.y);
   if (!state.walls[fi]) return "O mecanismo range, mas a parede que deveria se mover não está mais lá.";
-  if (state.walls[ti]) return "O mecanismo range, mas o caminho da parede está bloqueado.";
-  state.walls[ti] = state.walls[fi];
-  state.wallMeta[ti] = state.wallMeta[fi] || { kind: "trapWall", material: "pedra", ac: 17, hp: 27, maxHp: 27, threshold: 10, trapCreated: true };
-  state.walls[fi] = 0;
-  state.wallMeta[fi] = null;
-  trap.wallMoved = !trap.wallMoved;
-  var pushed = 0;
-  (state.tokens || []).forEach(function(other) {
-    if (!other || other.morto || other.x !== to.x || other.y !== to.y) return;
-    var free = mechanismFindFreeCell(to.x, to.y, 3, other);
-    if (free) { other.x = free.x; other.y = free.y; pushed++; }
+  var steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) * 2, blocked = false;
+  for (var s = 1; s <= steps; s++) {
+    var cxp = Math.round(from.x + (to.x - from.x) * s / steps), cyp = Math.round(from.y + (to.y - from.y) * s / steps);
+    if (!(cxp === from.x && cyp === from.y) && state.walls[idx(cxp, cyp)]) blocked = true;
+  }
+  if (blocked) return "O mecanismo range, mas o caminho da parede está bloqueado.";
+  var meta = state.wallMeta[fi] || { kind: "trapWall", material: "pedra", ac: 17, hp: 27, maxHp: 27, threshold: 10, trapCreated: true };
+  if (instant || cfg.duration <= 0) {
+    var ti = idx(to.x, to.y);
+    state.walls[ti] = state.walls[fi]; state.wallMeta[ti] = meta;
+    state.walls[fi] = 0; state.wallMeta[fi] = null;
+    trap.wallMoved = !trap.wallMoved;
+    mechanismPushTokensFrom(to);
+    mechanismInvalidateVision();
+    if (!instant) mechanismStartWallFx(from, to);
+    return "";
+  }
+  mechanismStartAnim({ trap: trap, kind: "parede", from: from, to: to, cell: { x: from.x, y: from.y }, meta: meta, dur: cfg.duration * 1000, pos: { x: from.x, y: from.y } });
+  return "";
+}
+function mechanismMoveMuro(trap, cfg, instant) {
+  var atOrigin = !trap.wallMoved, from = atOrigin ? cfg.origin : cfg.dest, to = atOrigin ? cfg.dest : cfg.origin;
+  var dx = to.x - from.x, dy = to.y - from.y;
+  if (!dx && !dy) return "Nada se move: o destino é o mesmo lugar do muro.";
+  var segs0 = mechanismMuroSegs(cfg.dir, from.x, from.y, cfg.len, 0, 0);
+  if (segs0.some(function(e) { return !mechanismMuroInBounds(e) || !getEdgeVal(e); })) return "O mecanismo range, mas o muro que deveria se mover não está mais lá.";
+  var own = {};
+  segs0.forEach(function(e) { own[e.dir + ":" + (e.dir === "h" ? e.x + "," + e.yEdge : e.xEdge + "," + e.y)] = true; });
+  var steps = Math.max(Math.abs(dx), Math.abs(dy)) * 2;
+  for (var s = 1; s <= steps; s++) {
+    var ox = Math.round(dx * s / steps), oy = Math.round(dy * s / steps);
+    var bad = mechanismMuroSegs(cfg.dir, from.x, from.y, cfg.len, ox, oy).some(function(e) {
+      return !mechanismMuroInBounds(e) || getEdgeVal(e) && !own[e.dir + ":" + (e.dir === "h" ? e.x + "," + e.yEdge : e.xEdge + "," + e.y)];
+    });
+    if (bad) return "O mecanismo range, mas o caminho do muro está bloqueado.";
+  }
+  var items = segs0.map(function(e) { return { val: getEdgeVal(e), meta: getEdgeMeta(e) }; });
+  var anim = { trap: trap, kind: "muro", dir: cfg.dir, len: cfg.len, from: from, to: to, items: items, segs: segs0, ox: 0, oy: 0, shift: { x: 0, y: 0 }, dur: cfg.duration * 1000 };
+  if (instant || cfg.duration <= 0) {
+    mechanismMuroPlace(anim, dx, dy);
+    trap.wallMoved = !trap.wallMoved;
+    mechanismInvalidateVision();
+    if (!instant) mechanismStartWallFx(from, to);
+    return "";
+  }
+  mechanismStartAnim(anim);
+  return "";
+}
+function mechanismMuroPlace(anim, ox, oy) {
+  anim.segs.forEach(function(e) { setEdgeVal(e, 0); setEdgeMeta(e, null); });
+  anim.segs = mechanismMuroSegs(anim.dir, anim.from.x, anim.from.y, anim.len, ox, oy);
+  anim.segs.forEach(function(e, i) { setEdgeVal(e, anim.items[i].val); setEdgeMeta(e, anim.items[i].meta); });
+  anim.ox = ox; anim.oy = oy;
+}
+function mechanismStartAnim(anim) {
+  anim.t0 = performance.now();
+  anim.trap.wallMoving = true;
+  mechanismAnims.push(anim);
+  if (mechanismAnimRunning) return;
+  mechanismAnimRunning = true;
+  (function tick() {
+    mechanismAnimsStep();
+    if (mechanismAnims.length) requestAnimationFrame(tick);
+    else mechanismAnimRunning = false;
+  })();
+}
+function mechanismAnimsStep() {
+  var now = performance.now(), changed = false, finished = [];
+  mechanismAnims.slice().forEach(function(a) {
+    var t = a.dur > 0 ? Math.min(1, (now - a.t0) / a.dur) : 1, e = t >= 1 ? 1 : mechanismEase(t);
+    if (a.kind === "parede") {
+      a.pos = { x: a.from.x + (a.to.x - a.from.x) * e, y: a.from.y + (a.to.y - a.from.y) * e };
+      var nx = t >= 1 ? a.to.x : Math.round(a.pos.x), ny = t >= 1 ? a.to.y : Math.round(a.pos.y);
+      if (nx !== a.cell.x || ny !== a.cell.y) {
+        var oi = idx(a.cell.x, a.cell.y), ni = idx(nx, ny);
+        state.walls[oi] = 0; state.wallMeta[oi] = null;
+        state.walls[ni] = 1; state.wallMeta[ni] = a.meta;
+        a.cell = { x: nx, y: ny };
+        mechanismPushTokensFrom(a.cell);
+        changed = true;
+      }
+    } else {
+      var dx = a.to.x - a.from.x, dy = a.to.y - a.from.y;
+      a.shift = { x: dx * e, y: dy * e };
+      var ox = t >= 1 ? dx : Math.round(a.shift.x), oy = t >= 1 ? dy : Math.round(a.shift.y);
+      if (ox !== a.ox || oy !== a.oy) { mechanismMuroPlace(a, ox, oy); changed = true; }
+    }
+    if (t >= 1) finished.push(a);
   });
-  mechanismStartWallFx(from, to);
-  return "Com um estrondo, a parede de pedra desliza para outro lugar!" + (pushed ? " " + pushed + " criatura(s) foram empurradas." : "");
+  if (changed) mechanismInvalidateVision();
+  if (finished.length) {
+    finished.forEach(function(a) {
+      mechanismAnims.splice(mechanismAnims.indexOf(a), 1);
+      a.trap.wallMoved = !a.trap.wallMoved;
+      a.trap.wallMoving = false;
+    });
+    mechanismInvalidateVision();
+    save();
+  }
+  draw();
+}
+function mechanismDrawAnims() {
+  mechanismAnims.forEach(function(a) {
+    cx.save();
+    if (a.kind === "parede") {
+      var px = a.pos.x * CELL, py = a.pos.y * CELL, material = structMaterialKey(a.meta && a.meta.material, "pedra");
+      cx.translate(px, py);
+      cx.fillStyle = typeof structPattern === "function" && structPattern(material) || "#777";
+      cx.fillRect(0, 0, CELL, CELL);
+      cx.fillStyle = "rgba(255,255,255,.22)"; cx.fillRect(0, 0, CELL, Math.max(1.2, CELL * .07));
+      cx.fillStyle = "rgba(0,0,0,.35)"; cx.fillRect(0, CELL - Math.max(1.2, CELL * .07), CELL, Math.max(1.2, CELL * .07));
+      cx.strokeStyle = "rgba(10,8,6,.85)"; cx.lineWidth = Math.max(1, 1.6 / zoom); cx.strokeRect(0, 0, CELL, CELL);
+    } else {
+      var pts = mechanismMuroPoints(a.dir, a.from.x, a.from.y, a.len, a.shift.x, a.shift.y), thick = CELL * .2, outline = Math.max(.9, 1.4 / zoom);
+      var first = a.items[0], material2 = typeof structMaterialForEdge === "function" ? structMaterialForEdge(first.val, first.meta || {}) : "pedra";
+      var w = a.dir === "h" ? pts.b.x - pts.a.x : thick, h = a.dir === "h" ? thick : pts.b.y - pts.a.y;
+      var rx = a.dir === "h" ? pts.a.x : pts.a.x - thick / 2, ry = a.dir === "h" ? pts.a.y - thick / 2 : pts.a.y;
+      cx.fillStyle = "rgba(10,8,6,.92)"; cx.fillRect(rx - outline, ry - outline, w + outline * 2, h + outline * 2);
+      cx.translate(rx, ry);
+      cx.fillStyle = typeof structPattern === "function" && structPattern(material2) || "#777";
+      cx.fillRect(0, 0, w, h);
+      cx.fillStyle = "rgba(255,255,255,.14)"; cx.fillRect(0, 0, w, Math.max(.7, thick * .1));
+    }
+    cx.restore();
+  });
 }
 var mechanismChainDepth = 0;
 function mechanismRunChain(source, token, fromX, fromY) {
@@ -176,6 +371,27 @@ function mechanismSeesCell(px, py, cell) {
     return nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && !isCellWall(nx, ny) && hasLOS(px, py, nx, ny);
   });
 }
+function mechanismMuroDistanceCells(trap, gx, gy) {
+  var cfg = mechanismWallConfig(trap), p = trap.wallMoved ? cfg.dest : cfg.origin, pts = mechanismMuroPoints(cfg.dir, p.x, p.y, cfg.len);
+  var ax = pts.a.x / CELL, ay = pts.a.y / CELL, bx = pts.b.x / CELL, by = pts.b.y / CELL, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  var t = l2 ? Math.max(0, Math.min(1, ((gx - ax) * dx + (gy - ay) * dy) / l2)) : 0;
+  return Math.sqrt(Math.pow(gx - (ax + dx * t), 2) + Math.pow(gy - (ay + dy * t), 2));
+}
+// Alavanca no muro: devolve o mecanismo e o segmento clicado (modo jogador)
+function mechanismMuroLeverAt(world) {
+  var best = null, bestD = CELL * .3;
+  mechanismEnsureState().forEach(function(trap) {
+    if (!trap || trap.type !== "movingWall" || trap.wallKind !== "muro" || trap.trigger !== "wall" || !trap.active || !(trap.discovered || !trap.hidden)) return;
+    var cfg = mechanismWallConfig(trap), p = trap.wallMoved ? cfg.dest : cfg.origin;
+    mechanismMuroSegs(cfg.dir, p.x, p.y, cfg.len, 0, 0).forEach(function(e) {
+      var ends = mechanismEdgeEndpoints(e), dx = ends.b.x - ends.a.x, dy = ends.b.y - ends.a.y, l2 = dx * dx + dy * dy;
+      var t = l2 ? Math.max(0, Math.min(1, ((world.x - ends.a.x) * dx + (world.y - ends.a.y) * dy) / l2)) : 0;
+      var d = Math.sqrt(Math.pow(world.x - (ends.a.x + dx * t), 2) + Math.pow(world.y - (ends.a.y + dy * t), 2));
+      if (d < bestD) { bestD = d; best = { trap: trap, edge: e }; }
+    });
+  });
+  return best;
+}
 function mechanismInteractNearby(player, lines) {
   if (!player || player.morto || isHexMap()) return 0;
   var count = 0;
@@ -183,8 +399,12 @@ function mechanismInteractNearby(player, lines) {
     if (!trap || !trap.active || !(trap.discovered || !trap.hidden)) return;
     if (trap.trigger !== "interact" && trap.trigger !== "wall") return;
     var cell = mechanismTrapPosition(trap).cell;
-    if (Math.max(Math.abs(cell.x - player.x), Math.abs(cell.y - player.y)) > 1) return;
-    if (trap.trigger === "wall" && !isCellWall(cell.x, cell.y)) return;
+    var isMuro = trap.type === "movingWall" && trap.wallKind === "muro";
+    if (isMuro && trap.trigger === "wall") { if (mechanismMuroDistanceCells(trap, player.x + .5, player.y + .5) > 1.6) return; }
+    else {
+      if (Math.max(Math.abs(cell.x - player.x), Math.abs(cell.y - player.y)) > 1) return;
+      if (trap.trigger === "wall" && !isCellWall(cell.x, cell.y)) return;
+    }
     mechanismActivate(trap, player, player.x, player.y);
     count++;
     if (lines) lines.push("Você aciona: " + (trap.name || (MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit).label) + ".");
@@ -193,6 +413,7 @@ function mechanismInteractNearby(player, lines) {
 }
 function mechanismActivate(trap, token, fromX, fromY) {
   if (!trap || !token || !trap.active) return { stop: false };
+  if (trap.type === "movingWall" && trap.wallMoving && mechanismAnims.some(function(a) { return a.trap === trap; })) return { stop: false };
   var type = trap.type, message = trap.message || "";
   var dx = Number(token.x) - Number(fromX), dy = Number(token.y) - Number(fromY);
   var damage = 0, stop = false;
@@ -520,7 +741,7 @@ function mechanismStartPick(kind, layer, onDone) {
   mechanismEndPick();
   mechanismPick = { kind: kind, layer: layer, onDone: onDone };
   layer.style.display = "none";
-  var texts = { cell: "Clique no mapa no tile desejado.", wall: "Clique no mapa no tile da parede que vai se mover.", door: "Clique sobre a linha de uma porta.", trap: "Clique no marcador do mecanismo que vai disparar este." };
+  var texts = { cell: "Clique no mapa no tile desejado.", wall: "Clique no mapa no tile da parede que vai se mover.", door: "Clique sobre a linha de uma porta.", trap: "Clique no marcador do mecanismo que vai disparar este.", edgeFrom: "Clique na linha (muro) que vai se mover.", edgeTo: "Clique onde o muro deve ficar no final." };
   var banner = document.createElement("div");
   banner.id = "mp-mech-pick-banner";
   banner.className = "mp-mech-pick-banner";
@@ -540,6 +761,8 @@ function mechanismHandlePick(world, cell) {
   if (pick.kind === "door") {
     result = mechanismEdgeAt(world.x, world.y);
     if (!result) { mechanismToast("Clique exatamente sobre a linha de uma porta."); return; }
+  } else if (pick.kind === "edgeFrom" || pick.kind === "edgeTo") {
+    result = { world: world };
   } else if (pick.kind === "trap") {
     result = mechanismNearestHandle(world, true);
     if (!result) { mechanismToast("Clique sobre o marcador de um mecanismo."); return; }
@@ -561,6 +784,13 @@ function mechanismHandles(trap) {
   var doorMid = doorEdge ? mechanismEdgeMidpoint(doorEdge) : null;
   if (doorMid) list.push({ key: "anchor", x: doorMid.x, y: doorMid.y, door: true });
   else if (!(trap.type === "movingWall" && trap.trigger === "wall")) list.push({ key: "anchor", x: (Number(trap.x) + .5) * CELL, y: (Number(trap.y) + .5) * CELL });
+  var cfgH = trap.type === "movingWall" ? mechanismWallConfig(trap) : null;
+  if (cfgH && cfgH.kind === "muro") {
+    var mc = mechanismMuroClamp(cfgH), mo = mechanismMuroMid(mc.dir, mc.origin.x, mc.origin.y, mc.len), md = mechanismMuroMid(mc.dir, mc.dest.x, mc.dest.y, mc.len);
+    list.push({ key: "target", x: md.x, y: md.y });
+    list.push({ key: "wall", x: mo.x, y: mo.y });
+    return list;
+  }
   if (spec.fields.indexOf("target") >= 0) list.push({ key: "target", x: ((Number(trap.targetX) || 0) + .5) * CELL, y: ((Number(trap.targetY) || 0) + .5) * CELL });
   if (trap.type === "movingWall") {
     var w = { x: Number(trap.wallX != null ? trap.wallX : trap.x) || 0, y: Number(trap.wallY != null ? trap.wallY : trap.y) || 0 };
@@ -593,7 +823,14 @@ function mechanismNearestHandle(world, anchorOnly) {
 function mechanismCommitDrag(st, world) {
   var trap = st.trap;
   var cell = mechanismClampCell(worldToCell(world.x, world.y));
-  if (trap.type === "movingWall" && trap.wallMoved && st.key !== "anchor") mechanismMoveWall(trap, null);
+  if (trap.type === "movingWall" && trap.wallMoved && st.key !== "anchor") mechanismMoveWall(trap, null, true);
+  if (trap.type === "movingWall" && trap.wallKind === "muro" && (st.key === "target" || st.key === "wall")) {
+    var mr = mechanismMuroDragResult(mechanismWallConfig(trap), st.key, world);
+    trap.muroDir = mr.dir; trap.wallX = mr.origin.x; trap.wallY = mr.origin.y; trap.targetX = mr.dest.x; trap.targetY = mr.dest.y;
+    if (trap.trigger === "wall") { var mcell = mechanismMovingWallCell(trap); trap.x = mcell.x; trap.y = mcell.y; }
+    save(); draw();
+    return;
+  }
   if (st.key === "target") { trap.targetX = cell.x; trap.targetY = cell.y; }
   else if (st.key === "wall") {
     trap.wallX = cell.x; trap.wallY = cell.y;
@@ -620,6 +857,7 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
   var anchorV = old ? { x: old.x, y: old.y } : { x: cell.x, y: cell.y };
   var wallV = old && old.wallX != null ? { x: old.wallX, y: old.wallY } : { x: cell.x, y: cell.y };
   var targetV = old && old.targetX != null ? { x: old.targetX, y: old.targetY } : { x: Math.min(COLS - 1, cell.x + 4), y: cell.y };
+  var kindV = old && old.wallKind === "muro" ? "muro" : "parede", durV = old && old.duration != null ? old.duration : 3, lenV = old && old.muroLen ? old.muroLen : 3, dirV = old && old.muroDir === "v" ? "v" : "h";
   var typeOptions = Object.keys(MECHANISM_TYPES).map(function(key) { return '<option value="' + key + '"' + (type === key ? " selected" : "") + ">" + escFn(MECHANISM_TYPES[key].label) + "</option>"; }).join("");
   var triggers = [["step", "Ao pisar no tile"], ["interact", "Ao interagir com o tile (clique/Interagir)"], ["door", "Ao abrir uma porta"], ["wall", "Ao interagir com a própria parede (alavanca)"], ["chain", "Quando outro mecanismo disparar"]];
   var triggerOptions = triggers.map(function(t) { return '<option value="' + t[0] + '"' + (trigger === t[0] ? " selected" : "") + ">" + t[1] + "</option>"; }).join("");
@@ -640,7 +878,13 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     '<div class="mp-mechanism-field full" data-f="door"><span>Porta vinculada</span><div class="mp-mech-pos"><span class="mp-mech-status" data-role="doorStatus"></span><button type="button" data-pick="door">📍 Escolher porta no mapa</button></div></div>' +
     '<div class="mp-mechanism-field full" data-f="chain"><span>Disparado pelo mecanismo</span><div class="mp-mech-pos"><select name="chainFrom">' + chainOptions + '</select><button type="button" data-pick="trap">📍 Escolher no mapa</button></div></div>' +
     posRow("anchor", "Posição do mecanismo", anchorV, "cell", "Onde o marcador fica. Também dá para arrastá-lo no mapa.") +
+    '<label class="mp-mechanism-field" data-f="wallKind">Tipo de parede<select name="wallKind"><option value="parede"' + (kindV === "parede" ? " selected" : "") + '>Parede (tile inteiro)</option><option value="muro"' + (kindV === "muro" ? " selected" : "") + '>Muro (linha entre tiles)</option></select></label>' +
+    '<label class="mp-mechanism-field" data-f="duration">Tempo do movimento (segundos)<input name="duration" type="number" min="0" max="120" step="0.1" value="' + escFn(durV) + '"><small>0 = instantâneo</small></label>' +
+    '<label class="mp-mechanism-field" data-f="muroLen">Comprimento do muro (segmentos)<input name="muroLen" type="number" min="1" max="20" value="' + escFn(lenV) + '"></label>' +
+    '<input type="hidden" name="muroDir" value="' + dirV + '">' +
     posRow("wall", "Parede que se move (tile atual)", wallV, "wall", "Precisa ser um tile de parede. Vira o marcador azul no mapa.") +
+    '<div class="mp-mechanism-field full" data-f="muroFrom"><span>Muro que se move</span><div class="mp-mech-pos"><span class="mp-mech-status" data-role="muroFromStatus"></span><button type="button" data-pick="edgeFrom">📍 Escolher muro no mapa</button></div></div>' +
+    '<div class="mp-mechanism-field full" data-f="muroTo"><span>Destino do muro</span><div class="mp-mech-pos"><span class="mp-mech-status" data-role="muroToStatus"></span><button type="button" data-pick="edgeTo">📍 Escolher destino no mapa</button></div></div>' +
     posRow("target", "Destino", targetV, "cell", "") +
     '<label class="mp-mechanism-field" data-f="damage">Dano principal<input name="damage" value="' + escFn(old && old.damage || mechanismDefaultDamage(type)) + '" placeholder="Ex.: 5d10"></label>' +
     '<label class="mp-mechanism-field" data-f="poisonDamage">Dano de veneno<input name="poisonDamage" value="' + escFn(old && old.poisonDamage || "4d10") + '"></label>' +
@@ -661,8 +905,20 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     show("poisonDamage", mechanismHasField(t, "poisonDamage"));
     show("radius", mechanismHasField(t, "radius"));
     show("poisoned", mechanismHasField(t, "poisoned"));
-    show("target", mechanismHasField(t, "target"));
-    show("wall", t === "movingWall");
+    var isMW = t === "movingWall", isMuroKind = isMW && form.elements.wallKind.value === "muro";
+    show("target", mechanismHasField(t, "target") && !isMuroKind);
+    show("wall", isMW && !isMuroKind);
+    show("wallKind", isMW);
+    show("duration", isMW);
+    show("muroLen", isMuroKind);
+    show("muroFrom", isMuroKind);
+    show("muroTo", isMuroKind);
+    if (isMuroKind) {
+      var mcfg = mechanismMuroClamp(formCfg());
+      function muroText(p) { return (mcfg.dir === "h" ? "linha horizontal" : "linha vertical") + ", coluna " + (p.x + 1) + ", linha " + (p.y + 1); }
+      layer.querySelector('[data-role="muroFromStatus"]').textContent = muroText(mcfg.origin) + " · " + mcfg.len + " segmento(s)";
+      layer.querySelector('[data-role="muroToStatus"]').textContent = muroText(mcfg.dest);
+    }
     show("door", trg === "door");
     show("chain", trg === "chain");
     show("anchor", trg !== "door" && !(t === "movingWall" && trg === "wall"));
@@ -688,6 +944,25 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     previousType = typeSelect.value;
     refresh();
   });
+  function formCfg() {
+    return { dir: form.elements.muroDir.value === "v" ? "v" : "h", len: Math.max(1, Math.min(20, Math.round(Number(form.elements.muroLen.value) || 1))), origin: { x: (Number(form.elements.wallX.value) || 1) - 1, y: (Number(form.elements.wallY.value) || 1) - 1 }, dest: { x: (Number(form.elements.targetX.value) || 1) - 1, y: (Number(form.elements.targetY.value) || 1) - 1 } };
+  }
+  function writeMuro(r) {
+    form.elements.muroDir.value = r.dir;
+    form.elements.wallX.value = r.origin.x + 1; form.elements.wallY.value = r.origin.y + 1;
+    form.elements.targetX.value = r.dest.x + 1; form.elements.targetY.value = r.dest.y + 1;
+  }
+  form.elements.wallKind.addEventListener("change", function() {
+    if (form.elements.wallKind.value === "muro") {
+      var c = mechanismClampCell({ x: (Number(form.elements.anchorX.value) || 1) - 1, y: (Number(form.elements.anchorY.value) || 1) - 1 });
+      writeMuro(mechanismMuroClamp({ dir: "h", len: Math.max(1, Number(form.elements.muroLen.value) || 3), origin: { x: c.x, y: c.y }, dest: { x: c.x, y: Math.min(ROWS, c.y + 3) } }));
+    } else {
+      form.elements.wallX.value = wallV.x + 1; form.elements.wallY.value = wallV.y + 1;
+      form.elements.targetX.value = targetV.x + 1; form.elements.targetY.value = targetV.y + 1;
+    }
+    refresh();
+  });
+  form.elements.muroLen.addEventListener("input", refresh);
   triggerSelect.addEventListener("change", refresh);
   refresh();
   layer.addEventListener("click", function(event) {
@@ -697,6 +972,7 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
       mechanismStartPick(kind, layer, function(result) {
         if (kind === "door") { edgeKey = mechanismEdgeKey(result); var mid = mechanismEdgeMidpoint(result), c = mechanismClampCell(worldToCell(mid.x, mid.y)); form.elements.anchorX.value = c.x + 1; form.elements.anchorY.value = c.y + 1; }
         else if (kind === "trap") { form.elements.chainFrom.value = result.id; }
+        else if (kind === "edgeFrom" || kind === "edgeTo") { writeMuro(mechanismMuroDragResult(formCfg(), kind === "edgeFrom" ? "wall" : "target", result.world)); }
         else { form.elements[field + "X"].value = result.x + 1; form.elements[field + "Y"].value = result.y + 1; }
         refresh();
       });
@@ -710,7 +986,7 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
       layer.remove();
     }
     if (event.target.closest('[data-action="resetWall"]') && old) {
-      mechanismMoveWall(old, null);
+      mechanismMoveWall(old, null, true);
       save(); draw(); refresh();
     }
   });
@@ -724,14 +1000,27 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     var record = old || { id: "trap-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), active: true, triggered: false, triggerCount: 0 };
     function cellOf(f) { return mechanismClampCell({ x: (Number(data.get(f + "X")) || 1) - 1, y: (Number(data.get(f + "Y")) || 1) - 1 }); }
     var anchor = cellOf("anchor"), wall = cellOf("wall"), target = cellOf("target");
-    if (selectedType === "movingWall" && old && old.wallMoved && (old.wallX !== wall.x || old.wallY !== wall.y || old.targetX !== target.x || old.targetY !== target.y)) mechanismMoveWall(old, null);
+    var wallKindSel = String(data.get("wallKind") || "parede") === "muro" ? "muro" : "parede", muroRes = null;
+    if (selectedType === "movingWall" && wallKindSel === "muro") {
+      muroRes = mechanismMuroClamp(formCfg());
+      wall = { x: muroRes.origin.x, y: muroRes.origin.y }; target = { x: muroRes.dest.x, y: muroRes.dest.y };
+    }
+    if (selectedType === "movingWall" && old && old.wallMoved && (old.wallX !== wall.x || old.wallY !== wall.y || old.targetX !== target.x || old.targetY !== target.y)) mechanismMoveWall(old, null, true);
     record.name = String(data.get("name") || MECHANISM_TYPES[selectedType].label).trim().slice(0, 60);
     record.type = selectedType;
     record.trigger = chosenTrigger;
     record.chainFrom = chosenTrigger === "chain" ? String(data.get("chainFrom") || "") : null;
     record.edgeKey = chosenTrigger === "door" ? edgeKey : null;
     if (chosenTrigger === "door") { var doorEdge = mechanismResolveEdgeKey(edgeKey), doorMid = doorEdge && mechanismEdgeMidpoint(doorEdge); if (doorMid) anchor = mechanismClampCell(worldToCell(doorMid.x, doorMid.y)); }
-    if (selectedType === "movingWall" && chosenTrigger === "wall") anchor = { x: wall.x, y: wall.y };
+    if (selectedType === "movingWall" && chosenTrigger === "wall") {
+      if (muroRes) { var mm = mechanismMuroMid(muroRes.dir, wall.x, wall.y, muroRes.len), mcc = worldToCell(mm.x, mm.y); anchor = mechanismClampCell(mcc); }
+      else anchor = { x: wall.x, y: wall.y };
+    }
+    record.wallKind = wallKindSel;
+    record.muroDir = muroRes ? muroRes.dir : "h";
+    record.muroLen = muroRes ? muroRes.len : Math.max(1, Math.min(20, Math.round(Number(data.get("muroLen")) || 3)));
+    var durationValue = Number(data.get("duration"));
+    record.duration = isFinite(durationValue) && String(data.get("duration")) !== "" ? Math.max(0, Math.min(120, durationValue)) : 3;
     record.x = anchor.x; record.y = anchor.y;
     record.wallX = wall.x; record.wallY = wall.y;
     record.targetX = target.x; record.targetY = target.y;
@@ -779,6 +1068,13 @@ function mechanismDrawEditorOverlay() {
     var spec = mechanismSpec(trap.type), type = MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit;
     var handles = mechanismHandles(trap), pos = {};
     handles.forEach(function(h) { pos[h.key] = mechanismHandlePos(trap, h); });
+    var cfgM = trap.type === "movingWall" ? mechanismWallConfig(trap) : null, isMuro = !!cfgM && cfgM.kind === "muro", muroView = null;
+    if (isMuro) {
+      var dst = mechanismDragState;
+      muroView = dst && dst.trap === trap && dst.moved && dst.preview && (dst.key === "wall" || dst.key === "target") ? mechanismMuroDragResult(cfgM, dst.key, dst.preview) : mechanismMuroClamp(cfgM);
+      pos.wall = mechanismMuroMid(muroView.dir, muroView.origin.x, muroView.origin.y, muroView.len);
+      pos.target = mechanismMuroMid(muroView.dir, muroView.dest.x, muroView.dest.y, muroView.len);
+    }
     var anchorPos = pos.anchor || (pos.wall ? pos.wall : { x: (Number(trap.x) + .5) * CELL, y: (Number(trap.y) + .5) * CELL });
     anchors[trap.id] = anchorPos;
     var selected = trap.id === mechanismSelectedId;
@@ -802,7 +1098,18 @@ function mechanismDrawEditorOverlay() {
       }
     }
     // Destino (teleporte, parede remota, parede móvel)
-    if (pos.target) {
+    if (isMuro && muroView) {
+      var oPts = mechanismMuroPoints(muroView.dir, muroView.origin.x, muroView.origin.y, muroView.len), dPts = mechanismMuroPoints(muroView.dir, muroView.dest.x, muroView.dest.y, muroView.len);
+      var muroOk = trap.wallMoved || mechanismMuroSegs(muroView.dir, muroView.origin.x, muroView.origin.y, muroView.len, 0, 0).every(function(e) { return mechanismMuroInBounds(e) && getEdgeVal(e); });
+      mechanismDrawArrow(pos.wall.x, pos.wall.y, pos.target.x, pos.target.y, "#ffb74d");
+      cx.save(); cx.lineCap = "round"; cx.lineWidth = Math.max(5, 8 / zoom);
+      cx.strokeStyle = muroOk ? "rgba(77,208,225,.9)" : "rgba(255,82,82,.9)"; cx.beginPath(); cx.moveTo(oPts.a.x, oPts.a.y); cx.lineTo(oPts.b.x, oPts.b.y); cx.stroke();
+      cx.strokeStyle = "rgba(255,183,77,.85)"; cx.setLineDash([10 / zoom, 6 / zoom]); cx.beginPath(); cx.moveTo(dPts.a.x, dPts.a.y); cx.lineTo(dPts.b.x, dPts.b.y); cx.stroke();
+      cx.restore();
+      mechanismDrawLabel(muroOk ? "Muro" : "⚠ sem muro aqui", pos.wall.x, pos.wall.y + CELL * .2, muroOk ? "#4dd0e1" : "#ff8a80");
+      mechanismDrawLabel("Destino do muro", pos.target.x, pos.target.y + CELL * .2, "#ffb74d");
+    }
+    if (pos.target && !isMuro) {
       var isWallType = trap.type === "movingWall" || trap.type === "remoteWall";
       var tc = worldToCell(pos.target.x, pos.target.y), color = isWallType ? "#ffb74d" : "#ba68c8";
       var from = trap.type === "movingWall" && pos.wall ? pos.wall : anchorPos;
@@ -814,7 +1121,7 @@ function mechanismDrawEditorOverlay() {
       mechanismDrawLabel(trap.type === "movingWall" ? "Destino" : trap.type === "remoteWall" ? "Parede alternada" : "Destino", pos.target.x, pos.target.y + CELL * .34, color);
     }
     // Parede que se move
-    if (pos.wall) {
+    if (pos.wall && !isMuro) {
       var wc = worldToCell(pos.wall.x, pos.wall.y), valid = isCellWall(wc.x, wc.y) || trap.wallMoved;
       cx.save(); cx.strokeStyle = valid ? "#4dd0e1" : "#ff5252"; cx.lineWidth = Math.max(2, 3 / zoom); cx.fillStyle = valid ? "rgba(77,208,225,.2)" : "rgba(255,82,82,.25)";
       cx.fillRect(wc.x * CELL + 2, wc.y * CELL + 2, CELL - 4, CELL - 4); cx.strokeRect(wc.x * CELL + 2, wc.y * CELL + 2, CELL - 4, CELL - 4); cx.restore();
@@ -856,6 +1163,7 @@ function drawMapMechanisms() {
     cx.fillRect(gx * CELL, gy * CELL, CELL, CELL);
     cx.restore();
   }
+  mechanismDrawAnims();
   if (!Array.isArray(state.traps)) return;
   if (appMode === "editor") { mechanismDrawEditorOverlay(); return; }
   mechanismEnsureState().forEach(function(trap) {
@@ -933,6 +1241,17 @@ onPointerDown = function(event) {
     if (appMode !== "editor") {
       tool = "select";
       var player = currentPlayer();
+      var muroLever = player ? mechanismMuroLeverAt(worldM) : null;
+      if (muroLever) {
+        event.preventDefault();
+        runOrDeferMove(event, function() {
+          approachCellsThen(edgeApproachCells(muroLever.edge, worldM), function() {
+            var actor = currentPlayer();
+            if (actor && !actor.morto && muroLever.trap.active) mechanismActivate(muroLever.trap, actor, actor.x, actor.y);
+          });
+        });
+        return;
+      }
       if (player && cellM.x >= 0 && cellM.y >= 0 && cellM.x < COLS && cellM.y < ROWS) {
         var trapM = mechanismFindAt(cellM.x, cellM.y);
         var usable = trapM && trapM.active && (trapM.discovered || !trapM.hidden);

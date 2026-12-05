@@ -1017,6 +1017,7 @@ function drawTexturedCellWalls(bounds) {
   for (var y = bounds.y0; y <= bounds.y1; y++) for (var x = bounds.x0; x <= bounds.x1; x++) {
     var i = idx(x, y);
     if (!wallsArr[i]) continue;
+    if (typeof mechanismHiddenCell === "function" && mechanismHiddenCell(x, y)) continue;
     var material = structMaterialKey(metaArr[i] && metaArr[i].material, "pedra");
     if (material !== last) {
       cx.fillStyle = structPattern(material) || "#777";
@@ -1027,6 +1028,7 @@ function drawTexturedCellWalls(bounds) {
   var edge = Math.max(1.2, CELL * 0.07);
   for (var yy = bounds.y0; yy <= bounds.y1; yy++) for (var xx = bounds.x0; xx <= bounds.x1; xx++) {
     if (!wallsArr[idx(xx, yy)]) continue;
+    if (typeof mechanismHiddenCell === "function" && mechanismHiddenCell(xx, yy)) continue;
     var px = xx * CELL, py = yy * CELL;
     var selfMaterial = structMaterialKey(metaArr[idx(xx, yy)] && metaArr[idx(xx, yy)].material, "pedra");
     [[0, -1, "t"], [0, 1, "b"], [-1, 0, "l"], [1, 0, "r"]].forEach(function(n) {

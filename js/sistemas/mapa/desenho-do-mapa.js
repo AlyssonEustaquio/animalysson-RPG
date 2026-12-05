@@ -229,6 +229,7 @@ function drawEdges() {
     var lw = Math.max(2.5, 3.5 / zoom);
     function drawOne(edge, val) {
       if (val === EDGE_NONE) return;
+      if (typeof mechanismEdgeHidden === "function" && mechanismEdgeHidden(edge)) return;
       var meta = getEdgeMeta(edge) || {};
       var a, b;
       if (edge.dir === "h") {
