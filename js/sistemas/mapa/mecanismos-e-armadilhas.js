@@ -176,6 +176,21 @@ function mechanismSeesCell(px, py, cell) {
     return nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && !isCellWall(nx, ny) && hasLOS(px, py, nx, ny);
   });
 }
+function mechanismInteractNearby(player, lines) {
+  if (!player || player.morto || isHexMap()) return 0;
+  var count = 0;
+  mechanismEnsureState().slice().forEach(function(trap) {
+    if (!trap || !trap.active || !(trap.discovered || !trap.hidden)) return;
+    if (trap.trigger !== "interact" && trap.trigger !== "wall") return;
+    var cell = mechanismTrapPosition(trap).cell;
+    if (Math.max(Math.abs(cell.x - player.x), Math.abs(cell.y - player.y)) > 1) return;
+    if (trap.trigger === "wall" && !isCellWall(cell.x, cell.y)) return;
+    mechanismActivate(trap, player, player.x, player.y);
+    count++;
+    if (lines) lines.push("Você aciona: " + (trap.name || (MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit).label) + ".");
+  });
+  return count;
+}
 function mechanismActivate(trap, token, fromX, fromY) {
   if (!trap || !token || !trap.active) return { stop: false };
   var type = trap.type, message = trap.message || "";
@@ -427,51 +442,266 @@ function mechanismSearchAt(cell) {
 function mechanismInstallStyles() {
   if (!R || R.querySelector("#mp-mechanism-style")) return;
   var style = document.createElement("style"); style.id = "mp-mechanism-style";
-  style.textContent = "#mp-root .mp-mechanism-overlay{position:absolute;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:rgba(0,0,0,.78)}#mp-root .mp-mechanism-dialog{width:min(560px,96vw);max-height:92%;overflow:auto;box-sizing:border-box;padding:16px;border:1px solid #626b79;border-radius:12px;background:#171b22;color:#f3f5f8;box-shadow:0 14px 50px #000}#mp-root .mp-mechanism-dialog h3{margin:0 0 6px;font-size:18px}#mp-root .mp-mechanism-dialog p{margin:0 0 12px;color:#b8c1cf;font-size:12px;line-height:1.45}#mp-root .mp-mechanism-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#mp-root .mp-mechanism-field{display:flex;flex-direction:column;gap:4px;min-width:0;color:#d8deea;font-size:12px}#mp-root .mp-mechanism-field.full{grid-column:1/-1}#mp-root .mp-mechanism-field input,#mp-root .mp-mechanism-field select,#mp-root .mp-mechanism-field textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid #596271;border-radius:6px;background:#242a34;color:#fff;font:inherit}#mp-root .mp-mechanism-field textarea{min-height:58px;resize:vertical}#mp-root .mp-mechanism-check{display:flex;align-items:center;gap:7px;padding:7px 8px;border:1px solid #414957;border-radius:7px;color:#d9deea;font-size:12px}#mp-root .mp-mechanism-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid #3b424e}#mp-root .mp-mechanism-actions button{min-height:36px;padding:7px 12px;border:1px solid #525d6b;border-radius:7px;background:#303846;color:#fff;cursor:pointer}#mp-root .mp-mechanism-actions .primary{background:#185b79;border-color:#3484a5}#mp-root .mp-mechanism-actions .danger{background:#702b35;border-color:#9b424b}#mp-root .mp-mechanism-note{margin-top:10px;color:#aab4c3;font-size:11px}@media(max-width:520px){#mp-root .mp-mechanism-grid{grid-template-columns:1fr}}";
+  style.textContent = "#mp-root .mp-mechanism-overlay{position:absolute;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:rgba(0,0,0,.78)}#mp-root .mp-mechanism-dialog{width:min(560px,96vw);max-height:92%;overflow:auto;box-sizing:border-box;padding:16px;border:1px solid #626b79;border-radius:12px;background:#171b22;color:#f3f5f8;box-shadow:0 14px 50px #000}#mp-root .mp-mechanism-dialog h3{margin:0 0 6px;font-size:18px}#mp-root .mp-mechanism-dialog p{margin:0 0 12px;color:#b8c1cf;font-size:12px;line-height:1.45}#mp-root .mp-mechanism-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#mp-root .mp-mechanism-field{display:flex;flex-direction:column;gap:4px;min-width:0;color:#d8deea;font-size:12px}#mp-root .mp-mechanism-field.full{grid-column:1/-1}#mp-root .mp-mechanism-field input,#mp-root .mp-mechanism-field select,#mp-root .mp-mechanism-field textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid #596271;border-radius:6px;background:#242a34;color:#fff;font:inherit}#mp-root .mp-mechanism-field textarea{min-height:58px;resize:vertical}#mp-root .mp-mechanism-check{display:flex;align-items:center;gap:7px;padding:7px 8px;border:1px solid #414957;border-radius:7px;color:#d9deea;font-size:12px}#mp-root .mp-mechanism-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid #3b424e}#mp-root .mp-mechanism-actions button{min-height:36px;padding:7px 12px;border:1px solid #525d6b;border-radius:7px;background:#303846;color:#fff;cursor:pointer}#mp-root .mp-mechanism-actions .primary{background:#185b79;border-color:#3484a5}#mp-root .mp-mechanism-actions .danger{background:#702b35;border-color:#9b424b}#mp-root .mp-mechanism-note{margin-top:10px;color:#aab4c3;font-size:11px}#mp-root .mp-mech-pos{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#mp-root .mp-mech-pos input{flex:1 1 70px;min-width:60px}#mp-root .mp-mech-pos select{flex:1 1 140px}#mp-root .mp-mech-pos button{flex:0 0 auto;min-height:34px;padding:6px 10px;border:1px solid #3484a5;border-radius:7px;background:#185b79;color:#fff;cursor:pointer}#mp-root .mp-mech-status{flex:1 1 160px;color:#d8deea;font-size:12px}#mp-root .mp-mechanism-field small{color:#97a3b6;font-size:11px}#mp-root .mp-mech-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#mp-root .mp-mech-pick-banner{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:170;display:flex;gap:10px;align-items:center;max-width:94%;padding:10px 14px;border:1px solid #3484a5;border-radius:10px;background:rgba(10,30,42,.96);color:#fff;font-size:13px;box-shadow:0 6px 24px #000}#mp-root .mp-mech-pick-banner button{padding:6px 10px;border:1px solid #9b424b;border-radius:7px;background:#702b35;color:#fff;cursor:pointer}@media(max-width:520px){#mp-root .mp-mechanism-grid{grid-template-columns:1fr}#mp-root .mp-mech-checks{grid-template-columns:1fr}}";
   R.querySelector("#mp-root").appendChild(style);
 }
+/* ===== Especificação por tipo: quais campos e quais indicações visuais fazem sentido ===== */
+var MECHANISM_SPECS = {
+  lethal: { fields: [], help: "Mata a vítima na hora, sem teste." },
+  trappedDoor: { fields: ["damage"], help: "Feita para o gatilho “abrir porta”: vincule a porta no mapa." },
+  pit: { fields: ["damage"], help: "O piso do tile cede: dano de queda e o fosso fica aberto." },
+  spikePit: { fields: ["damage", "poisonDamage"], help: "Queda com estacas: dano principal e dano de veneno." },
+  ceiling: { fields: ["damage"], help: "O teto desaba sobre quem aciona." },
+  slidingBlock: { fields: ["damage"], help: "Um bloco de pedra surge à frente de quem aciona e fecha o corredor." },
+  rearWall: { fields: [], help: "Uma parede surge no tile que o personagem acabou de deixar." },
+  poisonNeedle: { fields: ["damage", "poisonDamage"], help: "Agulha: dano pequeno e veneno." },
+  projectile: { fields: ["damage", "poisonDamage", "poisoned"], help: "Dardos ou lanças disparados contra quem aciona." },
+  poisonGas: { fields: ["damage", "radius"], help: "Nuvem em área: a área quadrada aparece no mapa." },
+  fearGas: { fields: ["radius"], help: "Nuvem em área que deixa as criaturas amedrontadas." },
+  mist: { fields: [], help: "Desorienta e desloca a vítima para um tile livre próximo." },
+  teleport: { fields: ["target"], help: "Leva a vítima ao tile de destino.", targetLabel: "Destino do teletransporte" },
+  magicArch: { fields: ["target"], help: "Atravessar o arco leva ao tile de destino.", targetLabel: "Destino do arco" },
+  phaseDoor: { fields: ["target"], help: "Passagem de um só sentido até o destino.", targetLabel: "Destino da porta de fase" },
+  upwardLift: { fields: ["target"], help: "O piso sobe e leva a vítima ao destino.", targetLabel: "Destino do elevador" },
+  oneWay: { fields: [], help: "Fecha a passagem atrás do personagem." },
+  remoteWall: { fields: ["target"], help: "Alterna (cria ou remove) a parede do tile indicado.", targetLabel: "Tile da parede alternada" },
+  movingWall: { fields: ["wall", "target"], help: "A parede do tile atual vai para o destino (e volta se não for de uso único).", targetLabel: "Destino da parede" },
+  falseFloor: { fields: ["damage"], help: "Desloca a vítima para um tile vizinho e a derruba." },
+  heavingFloor: { fields: ["damage"], help: "Piso oscilante: dano e deslocamento." },
+  rollingStone: { fields: ["damage"], help: "Pedra rolante: dano pesado e empurrão." },
+  crusher: { fields: ["damage"], help: "Fecha o corredor atrás e esmaga quem estiver na passagem." },
+  electricDoor: { fields: ["damage"], help: "Feita para o gatilho “abrir porta”: descarga elétrica." },
+  bloodTrap: { fields: ["damage"], help: "Válvula que fere e envenena quem a aciona." },
+  cursedTreasure: { fields: ["damage"], help: "Tocar no objeto causa dano e medo." }
+};
+function mechanismSpec(type) { return MECHANISM_SPECS[type] || MECHANISM_SPECS.pit; }
+function mechanismHasField(type, field) { return mechanismSpec(type).fields.indexOf(field) >= 0; }
+function mechanismToast(text) {
+  if (typeof combatToast === "function") combatToast(text);
+  else appAlertMessage("mechanism-toast", text);
+}
+function mechanismClampCell(c) {
+  return { x: Math.max(0, Math.min(COLS - 1, Math.round(Number(c.x) || 0))), y: Math.max(0, Math.min(ROWS - 1, Math.round(Number(c.y) || 0))) };
+}
+function mechanismDescribeEdge(key) {
+  var edge = mechanismResolveEdgeKey(key), mid = edge && mechanismEdgeMidpoint(edge);
+  if (!mid) return "porta não encontrada";
+  var c = worldToCell(mid.x, mid.y);
+  return "porta perto de coluna " + (c.x + 1) + ", linha " + (c.y + 1);
+}
+function mechanismEdgeEndpoints(edge) {
+  if (!edge) return null;
+  if (edge.custom) return { a: { x: Number(edge.custom.x1), y: Number(edge.custom.y1) }, b: { x: Number(edge.custom.x2), y: Number(edge.custom.y2) } };
+  if (edge.dir === "h") return { a: { x: edge.x * CELL, y: edge.yEdge * CELL }, b: { x: (edge.x + 1) * CELL, y: edge.yEdge * CELL } };
+  return { a: { x: edge.xEdge * CELL, y: edge.y * CELL }, b: { x: edge.xEdge * CELL, y: (edge.y + 1) * CELL } };
+}
+function mechanismOpenNeighbors(cell, includeSelf) {
+  var list = [];
+  if (includeSelf && !isCellWall(cell.x, cell.y)) list.push({ x: cell.x, y: cell.y });
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function(d) {
+    var x = cell.x + d[0], y = cell.y + d[1];
+    if (x >= 0 && y >= 0 && x < COLS && y < ROWS && !isCellWall(x, y)) list.push({ x: x, y: y });
+  });
+  return list;
+}
+
+/* ===== Escolher posições no mapa (para o diálogo) ===== */
+var mechanismPick = null, mechanismSelectedId = null, mechanismDragState = null, mechanismPickKeyBound = false;
+function mechanismEndPick() {
+  var pick = mechanismPick;
+  mechanismPick = null;
+  var banner = R && R.querySelector("#mp-mech-pick-banner");
+  if (banner) banner.remove();
+  if (pick && pick.layer) pick.layer.style.display = "";
+  if (cv) cv.style.cursor = "crosshair";
+}
+function mechanismStartPick(kind, layer, onDone) {
+  mechanismInstallStyles();
+  mechanismEndPick();
+  mechanismPick = { kind: kind, layer: layer, onDone: onDone };
+  layer.style.display = "none";
+  var texts = { cell: "Clique no mapa no tile desejado.", wall: "Clique no mapa no tile da parede que vai se mover.", door: "Clique sobre a linha de uma porta.", trap: "Clique no marcador do mecanismo que vai disparar este." };
+  var banner = document.createElement("div");
+  banner.id = "mp-mech-pick-banner";
+  banner.className = "mp-mech-pick-banner";
+  banner.innerHTML = "<span>📍 " + (texts[kind] || texts.cell) + "</span><button type=\"button\">Cancelar</button>";
+  banner.querySelector("button").onclick = function() { mechanismEndPick(); };
+  R.querySelector("#mp-root").appendChild(banner);
+  if (cv) cv.style.cursor = "crosshair";
+  if (!mechanismPickKeyBound) {
+    mechanismPickKeyBound = true;
+    document.addEventListener("keydown", function(ev) { if (ev.key === "Escape" && mechanismPick) mechanismEndPick(); });
+  }
+}
+function mechanismHandlePick(world, cell) {
+  var pick = mechanismPick;
+  if (!pick) return;
+  var result = null;
+  if (pick.kind === "door") {
+    result = mechanismEdgeAt(world.x, world.y);
+    if (!result) { mechanismToast("Clique exatamente sobre a linha de uma porta."); return; }
+  } else if (pick.kind === "trap") {
+    result = mechanismNearestHandle(world, true);
+    if (!result) { mechanismToast("Clique sobre o marcador de um mecanismo."); return; }
+    result = result.trap;
+  } else {
+    if (cell.x < 0 || cell.y < 0 || cell.x >= COLS || cell.y >= ROWS) return;
+    result = { x: cell.x, y: cell.y };
+  }
+  mechanismEndPick();
+  pick.onDone(result);
+}
+
+/* ===== Marcadores arrastáveis (anchor = gatilho, target = destino, wall = parede móvel) ===== */
+function mechanismHandles(trap) {
+  var list = [];
+  if (!trap) return list;
+  var spec = mechanismSpec(trap.type);
+  var doorEdge = trap.trigger === "door" && trap.edgeKey ? mechanismResolveEdgeKey(trap.edgeKey) : null;
+  var doorMid = doorEdge ? mechanismEdgeMidpoint(doorEdge) : null;
+  if (doorMid) list.push({ key: "anchor", x: doorMid.x, y: doorMid.y, door: true });
+  else if (!(trap.type === "movingWall" && trap.trigger === "wall")) list.push({ key: "anchor", x: (Number(trap.x) + .5) * CELL, y: (Number(trap.y) + .5) * CELL });
+  if (spec.fields.indexOf("target") >= 0) list.push({ key: "target", x: ((Number(trap.targetX) || 0) + .5) * CELL, y: ((Number(trap.targetY) || 0) + .5) * CELL });
+  if (trap.type === "movingWall") {
+    var w = { x: Number(trap.wallX != null ? trap.wallX : trap.x) || 0, y: Number(trap.wallY != null ? trap.wallY : trap.y) || 0 };
+    list.push({ key: "wall", x: (w.x + .5) * CELL, y: (w.y + .5) * CELL });
+  }
+  return list;
+}
+function mechanismHandlePos(trap, handle) {
+  var st = mechanismDragState;
+  if (st && st.trap === trap && st.key === handle.key && st.moved && st.preview) {
+    if (handle.door) return { x: st.preview.x, y: st.preview.y };
+    var c = mechanismClampCell(worldToCell(st.preview.x, st.preview.y));
+    return { x: (c.x + .5) * CELL, y: (c.y + .5) * CELL };
+  }
+  return { x: handle.x, y: handle.y };
+}
+function mechanismNearestHandle(world, anchorOnly) {
+  var best = null, bestD = Math.max(CELL * .34, 14 / zoom);
+  mechanismEnsureState().forEach(function(trap) {
+    mechanismHandles(trap).forEach(function(h) {
+      if (anchorOnly && h.key !== "anchor") return;
+      var d = Math.sqrt(Math.pow(world.x - h.x, 2) + Math.pow(world.y - h.y, 2));
+      // Em empate (marcadores sobrepostos), destino e parede têm preferência sobre o gatilho.
+      var weight = h.key === "anchor" ? d + 0.5 : d;
+      if (weight < bestD) { bestD = weight; best = { trap: trap, handle: h }; }
+    });
+  });
+  return best;
+}
+function mechanismCommitDrag(st, world) {
+  var trap = st.trap;
+  var cell = mechanismClampCell(worldToCell(world.x, world.y));
+  if (trap.type === "movingWall" && trap.wallMoved && st.key !== "anchor") mechanismMoveWall(trap, null);
+  if (st.key === "target") { trap.targetX = cell.x; trap.targetY = cell.y; }
+  else if (st.key === "wall") {
+    trap.wallX = cell.x; trap.wallY = cell.y;
+    if (trap.trigger === "wall") { trap.x = cell.x; trap.y = cell.y; }
+  } else if (trap.trigger === "door" && trap.edgeKey) {
+    var edge = mechanismEdgeAt(world.x, world.y);
+    if (edge) {
+      var mid = mechanismEdgeMidpoint(edge), anchor = worldToCell(mid.x, mid.y);
+      trap.edgeKey = mechanismEdgeKey(edge);
+      trap.x = Math.max(0, Math.min(COLS - 1, anchor.x)); trap.y = Math.max(0, Math.min(ROWS - 1, anchor.y));
+    } else mechanismToast("Para mover um gatilho de porta, solte-o sobre outra porta.");
+  } else { trap.x = cell.x; trap.y = cell.y; }
+  save(); draw();
+}
+
+/* ===== Diálogo de edição ===== */
 function mechanismOpenEditor(cell, existing, attachedEdge) {
   mechanismInstallStyles();
-  var old = existing || null, type = old && MECHANISM_TYPES[old.type] ? old.type : attachedEdge ? "trappedDoor" : "pit";
-  var escFn = typeof esc === "function" ? esc : function(v) { return String(v == null ? "" : v).replace(/[&<>\"']/g, function(c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '\"': "&quot;", "'": "&#39;" })[c]; }); };
-  var options = Object.keys(MECHANISM_TYPES).map(function(key) { return '<option value="' + key + '"' + (type === key ? ' selected' : '') + '>' + escFn(MECHANISM_TYPES[key].label) + '</option>'; }).join("");
+  var old = existing || null;
+  var escFn = typeof esc === "function" ? esc : function(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function(c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]; }); };
+  var type = old && MECHANISM_TYPES[old.type] ? old.type : attachedEdge ? "trappedDoor" : "pit";
+  var edgeKey = attachedEdge ? mechanismEdgeKey(attachedEdge) : old && old.edgeKey || null;
+  var trigger = old ? old.trigger : attachedEdge ? "door" : "step";
+  var anchorV = old ? { x: old.x, y: old.y } : { x: cell.x, y: cell.y };
+  var wallV = old && old.wallX != null ? { x: old.wallX, y: old.wallY } : { x: cell.x, y: cell.y };
+  var targetV = old && old.targetX != null ? { x: old.targetX, y: old.targetY } : { x: Math.min(COLS - 1, cell.x + 4), y: cell.y };
+  var typeOptions = Object.keys(MECHANISM_TYPES).map(function(key) { return '<option value="' + key + '"' + (type === key ? " selected" : "") + ">" + escFn(MECHANISM_TYPES[key].label) + "</option>"; }).join("");
+  var triggers = [["step", "Ao pisar no tile"], ["interact", "Ao interagir com o tile (clique/Interagir)"], ["door", "Ao abrir uma porta"], ["wall", "Ao interagir com a própria parede (alavanca)"], ["chain", "Quando outro mecanismo disparar"]];
+  var triggerOptions = triggers.map(function(t) { return '<option value="' + t[0] + '"' + (trigger === t[0] ? " selected" : "") + ">" + t[1] + "</option>"; }).join("");
   var chainOptions = mechanismEnsureState().filter(function(item) { return item && (!old || item.id !== old.id); }).map(function(item) {
-    return '<option value="' + escFn(item.id) + '"' + (old && old.chainFrom === item.id ? ' selected' : '') + '>' + escFn((item.name || (MECHANISM_TYPES[item.type] || MECHANISM_TYPES.pit).label) + " (" + (Number(item.x) + 1) + "," + (Number(item.y) + 1) + ")") + '</option>';
+    return '<option value="' + escFn(item.id) + '"' + (old && old.chainFrom === item.id ? " selected" : "") + ">" + escFn((item.name || (MECHANISM_TYPES[item.type] || MECHANISM_TYPES.pit).label) + " (" + (Number(item.x) + 1) + "," + (Number(item.y) + 1) + ")") + "</option>";
   }).join("") || '<option value="">(crie outro mecanismo antes)</option>';
-  var layer = document.createElement("div"); layer.className = "mp-mechanism-overlay";
-  layer.innerHTML = '<section class="mp-mechanism-dialog" role="dialog" aria-modal="true" aria-label="Configurar armadilha ou mecanismo">' +
-    '<h3>' + (old ? "Editar mecanismo" : "Criar armadilha ou mecanismo") + '</h3>' +
-    '<p>Configure o gatilho, a detecção e o efeito. Armadilhas ocultas não aparecem aos jogadores até serem descobertas.</p>' +
-    '<form id="mp-mechanism-form"><div class="mp-mechanism-grid">' +
-    '<label class="mp-mechanism-field full">Nome<input name="name" maxlength="60" value="' + escFn(old && old.name || MECHANISM_TYPES[type].label) + '"></label>' +
-    '<label class="mp-mechanism-field full">Tipo de mecanismo<select name="type">' + options + '</select></label>' +
-    '<label class="mp-mechanism-field">Gatilho<select name="trigger"><option value="step"' + (!old || old.trigger === "step" ? " selected" : "") + '>Ao pisar no tile</option><option value="interact"' + (old && old.trigger === "interact" ? " selected" : "") + '>Ao interagir com o tile</option><option value="door"' + ((attachedEdge || old && old.trigger === "door") ? " selected" : "") + '>Ao abrir esta porta</option><option value="wall'+ (old && old.trigger === "wall" ? '" selected' : '"') + '>Ao interagir com a própria parede (alavanca)</option><option value="chain'+ (old && old.trigger === "chain" ? '" selected' : '"') + '>Quando outro mecanismo disparar</option></select></label>' +
-    '<label class="mp-mechanism-field mp-mw-chain" style="display:none">Disparado pelo mecanismo<select name="chainFrom">' + chainOptions + '</select></label>' +
-    '<label class="mp-mechanism-field mp-mw-only" style="display:none">Parede: coluna atual<input name="wallX" type="number" min="1" max="' + COLS + '" value="' + escFn(old && old.wallX != null ? Number(old.wallX) + 1 : cell.x + 1) + '"></label>' +
-    '<label class="mp-mechanism-field mp-mw-only" style="display:none">Parede: linha atual<input name="wallY" type="number" min="1" max="' + ROWS + '" value="' + escFn(old && old.wallY != null ? Number(old.wallY) + 1 : cell.y + 1) + '"></label>' +
-    '<label class="mp-mechanism-field">Dano principal<input name="damage" value="' + escFn(old && old.damage || mechanismDefaultDamage(type)) + '" placeholder="Ex.: 5d10"></label>' +
-    '<label class="mp-mechanism-field">Dano de veneno<input name="poisonDamage" value="' + escFn(old && old.poisonDamage || "4d10") + '"></label>' +
-    '<label class="mp-mechanism-field">Raio de efeito (tiles)<input name="radius" type="number" min="1" max="8" value="' + escFn(old && old.radius || 2) + '"></label>' +
-    '<label class="mp-mechanism-field">CD para detectar<input name="dcDetection" type="number" min="1" max="40" value="' + escFn(old && old.dcDetection || 15) + '"></label>' +
-    '<label class="mp-mechanism-field">CD para desarmar<input name="dcDisarm" type="number" min="1" max="40" value="' + escFn(old && old.dcDisarm || 15) + '"></label>' +
-    '<label class="mp-mechanism-field">Coluna alvo<input name="targetX" type="number" min="1" max="' + COLS + '" value="' + escFn(old && old.targetX != null ? Number(old.targetX) + 1 : Math.min(COLS, cell.x + 4)) + '"></label>' +
-    '<label class="mp-mechanism-field">Linha alvo<input name="targetY" type="number" min="1" max="' + ROWS + '" value="' + escFn(old && old.targetY != null ? Number(old.targetY) + 1 : cell.y + 1) + '"></label>' +
-    '<label class="mp-mechanism-field">Descrição quando dispara<textarea name="message" maxlength="240">' + escFn(old && old.message || "") + '</textarea></label>' +
-    '<div class="mp-mechanism-field"><label class="mp-mechanism-check"><input type="checkbox" name="hidden"' + (!old || old.hidden !== false ? ' checked' : '') + '> Oculta para jogadores</label><label class="mp-mechanism-check"><input type="checkbox" name="once"' + (!old || old.once !== false ? ' checked' : '') + '> Dispara uma única vez</label><label class="mp-mechanism-check"><input type="checkbox" name="armed"' + (!old || old.active !== false ? ' checked' : '') + '> Mecanismo armado</label><label class="mp-mechanism-check"><input type="checkbox" name="poisoned"' + (old && old.poisoned ? ' checked' : '') + '> Dardos também envenenados</label></div>' +
-    '</div><div class="mp-mechanism-note">Para armadilhar uma porta, clique diretamente sobre a linha dela com esta ferramenta e use o gatilho “Ao abrir esta porta”. Para a parede atrás de quem acionou, escolha “Parede que surge atrás”. Para alterar uma parede distante, escolha “Alavanca / mecanismo remoto” e informe a coluna e a linha alvo. Em “Parede móvel”, informe a coluna/linha atual da parede e o destino em “Coluna alvo/Linha alvo”: ela se desloca para lá e, se o mecanismo não for de uso único, volta no próximo acionamento. Com o gatilho “própria parede”, o jogador clica na parede para acioná-la.</div>' +
-    '<div class="mp-mechanism-actions">' + (old ? '<button type="button" class="danger" data-action="delete">Excluir</button>' : '') + '<button type="button" data-action="cancel">Cancelar</button><button type="submit" class="primary">Salvar mecanismo</button></div></form></section>';
-  R.querySelector("#mp-root").appendChild(layer);
-  var form = layer.querySelector("#mp-mechanism-form");
-  var typeSelect = form.elements.type, damageInput = form.elements.damage, previousType = type;
-  function refreshMechanismFields() {
-    layer.querySelectorAll(".mp-mw-only").forEach(function(el) { el.style.display = typeSelect.value === "movingWall" ? "" : "none"; });
-    layer.querySelectorAll(".mp-mw-chain").forEach(function(el) { el.style.display = form.elements.trigger.value === "chain" ? "" : "none"; });
+  function posRow(f, label, v, pick, hint) {
+    return '<div class="mp-mechanism-field full" data-f="' + f + '"><span data-role="' + f + 'Label">' + label + '</span><div class="mp-mech-pos"><input name="' + f + 'X" type="number" min="1" max="' + COLS + '" value="' + (Number(v.x) + 1) + '"><input name="' + f + 'Y" type="number" min="1" max="' + ROWS + '" value="' + (Number(v.y) + 1) + '"><button type="button" data-pick="' + pick + '" data-for="' + f + '">📍 Escolher no mapa</button></div>' + (hint ? "<small>" + hint + "</small>" : "") + "</div>";
   }
-  typeSelect.addEventListener("change", refreshMechanismFields);
-  form.elements.trigger.addEventListener("change", refreshMechanismFields);
-  refreshMechanismFields();
-  typeSelect.addEventListener("change", function() { if (!old || damageInput.value === mechanismDefaultDamage(previousType)) damageInput.value = mechanismDefaultDamage(typeSelect.value); previousType = typeSelect.value; });
+  var layer = document.createElement("div");
+  layer.className = "mp-mechanism-overlay";
+  layer.innerHTML = '<section class="mp-mechanism-dialog" role="dialog" aria-modal="true" aria-label="Configurar armadilha ou mecanismo">' +
+    "<h3>" + (old ? "Editar mecanismo" : "Criar armadilha ou mecanismo") + "</h3>" +
+    '<p data-role="help"></p><form id="mp-mechanism-form"><div class="mp-mechanism-grid">' +
+    '<label class="mp-mechanism-field full">Nome<input name="name" maxlength="60" value="' + escFn(old && old.name || MECHANISM_TYPES[type].label) + '"></label>' +
+    '<label class="mp-mechanism-field full">Tipo de mecanismo<select name="type">' + typeOptions + "</select></label>" +
+    '<label class="mp-mechanism-field full">Gatilho (o que faz disparar)<select name="trigger">' + triggerOptions + "</select></label>" +
+    '<div class="mp-mechanism-field full" data-f="door"><span>Porta vinculada</span><div class="mp-mech-pos"><span class="mp-mech-status" data-role="doorStatus"></span><button type="button" data-pick="door">📍 Escolher porta no mapa</button></div></div>' +
+    '<div class="mp-mechanism-field full" data-f="chain"><span>Disparado pelo mecanismo</span><div class="mp-mech-pos"><select name="chainFrom">' + chainOptions + '</select><button type="button" data-pick="trap">📍 Escolher no mapa</button></div></div>' +
+    posRow("anchor", "Posição do mecanismo", anchorV, "cell", "Onde o marcador fica. Também dá para arrastá-lo no mapa.") +
+    posRow("wall", "Parede que se move (tile atual)", wallV, "wall", "Precisa ser um tile de parede. Vira o marcador azul no mapa.") +
+    posRow("target", "Destino", targetV, "cell", "") +
+    '<label class="mp-mechanism-field" data-f="damage">Dano principal<input name="damage" value="' + escFn(old && old.damage || mechanismDefaultDamage(type)) + '" placeholder="Ex.: 5d10"></label>' +
+    '<label class="mp-mechanism-field" data-f="poisonDamage">Dano de veneno<input name="poisonDamage" value="' + escFn(old && old.poisonDamage || "4d10") + '"></label>' +
+    '<label class="mp-mechanism-field" data-f="radius">Raio de efeito (tiles)<input name="radius" type="number" min="1" max="8" value="' + escFn(old && old.radius || 2) + '"></label>' +
+    '<label class="mp-mechanism-field" data-f="dcDetection">CD para detectar<input name="dcDetection" type="number" min="1" max="40" value="' + escFn(old && old.dcDetection || 15) + '"></label>' +
+    '<label class="mp-mechanism-field" data-f="dcDisarm">CD para desarmar<input name="dcDisarm" type="number" min="1" max="40" value="' + escFn(old && old.dcDisarm || 15) + '"></label>' +
+    '<label class="mp-mechanism-field full">Texto mostrado quando dispara<textarea name="message" maxlength="240">' + escFn(old && old.message || "") + "</textarea></label>" +
+    '<div class="mp-mechanism-field full mp-mech-checks"><label class="mp-mechanism-check"><input type="checkbox" name="hidden"' + (!old || old.hidden !== false ? " checked" : "") + '> Oculto para jogadores</label><label class="mp-mechanism-check"><input type="checkbox" name="once"' + (!old || old.once !== false ? " checked" : "") + '> Dispara uma única vez</label><label class="mp-mechanism-check"><input type="checkbox" name="armed"' + (!old || old.active !== false ? " checked" : "") + '> Mecanismo armado</label><label class="mp-mechanism-check" data-f="poisoned"><input type="checkbox" name="poisoned"' + (old && old.poisoned ? " checked" : "") + '> Dardos também envenenados</label></div>' +
+    '</div><div class="mp-mechanism-note" data-role="note"></div>' +
+    '<div class="mp-mechanism-actions">' + (old ? '<button type="button" class="danger" data-action="delete">Excluir</button>' : "") + '<button type="button" data-action="resetWall" style="display:none">↺ Restaurar parede</button><button type="button" data-action="cancel">Cancelar</button><button type="submit" class="primary">Salvar mecanismo</button></div></form></section>';
+  R.querySelector("#mp-root").appendChild(layer);
+  var form = layer.querySelector("#mp-mechanism-form"), hiddenTouched = !!old, damageTouched = !!old;
+  var typeSelect = form.elements.type, triggerSelect = form.elements.trigger, previousType = type;
+  function show(f, on) { layer.querySelectorAll('[data-f="' + f + '"]').forEach(function(el) { el.style.display = on ? "" : "none"; }); }
+  function refresh() {
+    var t = typeSelect.value, trg = triggerSelect.value, spec = mechanismSpec(t);
+    show("damage", mechanismHasField(t, "damage"));
+    show("poisonDamage", mechanismHasField(t, "poisonDamage"));
+    show("radius", mechanismHasField(t, "radius"));
+    show("poisoned", mechanismHasField(t, "poisoned"));
+    show("target", mechanismHasField(t, "target"));
+    show("wall", t === "movingWall");
+    show("door", trg === "door");
+    show("chain", trg === "chain");
+    show("anchor", trg !== "door" && !(t === "movingWall" && trg === "wall"));
+    layer.querySelector('[data-role="help"]').textContent = MECHANISM_TYPES[t].description + " " + (spec.help || "");
+    var targetLabel = layer.querySelector('[data-role="targetLabel"]');
+    if (targetLabel) targetLabel.textContent = (spec.targetLabel || "Destino") + " (coluna e linha)";
+    layer.querySelector('[data-role="doorStatus"]').textContent = edgeKey ? "✔ " + mechanismDescribeEdge(edgeKey) : "Nenhuma porta vinculada. Use o botão ao lado e clique na porta.";
+    var note = "";
+    if (trg === "wall") note = "O jogador clica na parede (ou usa Interagir ao lado dela) para acionar. Deixe “Oculto” desmarcado para que ele veja o marcador da alavanca.";
+    else if (trg === "interact") note = "O jogador clica no tile (ou usa Interagir ao lado) para acionar.";
+    else if (trg === "door") note = "Dispara depois que a porta vinculada for aberta.";
+    else if (trg === "chain") note = "Dispara junto com o mecanismo escolhido acima. Aparece uma seta roxa no mapa.";
+    else if (t === "trappedDoor" || t === "electricDoor") note = "Dica: este tipo foi feito para o gatilho “Ao abrir uma porta”.";
+    layer.querySelector('[data-role="note"]').textContent = note;
+    if (!old && !hiddenTouched) form.elements.hidden.checked = !(t === "movingWall" || t === "remoteWall" || trg === "wall" || trg === "interact");
+    layer.querySelector('[data-action="resetWall"]').style.display = old && old.wallMoved && t === "movingWall" ? "" : "none";
+  }
+  form.elements.hidden.addEventListener("change", function() { hiddenTouched = true; });
+  form.elements.damage.addEventListener("input", function() { damageTouched = true; });
+  typeSelect.addEventListener("change", function() {
+    if (!damageTouched || form.elements.damage.value === mechanismDefaultDamage(previousType)) form.elements.damage.value = mechanismDefaultDamage(typeSelect.value);
+    if (!old && (typeSelect.value === "trappedDoor" || typeSelect.value === "electricDoor") && triggerSelect.value === "step") triggerSelect.value = "door";
+    previousType = typeSelect.value;
+    refresh();
+  });
+  triggerSelect.addEventListener("change", refresh);
+  refresh();
   layer.addEventListener("click", function(event) {
+    var pickButton = event.target.closest("[data-pick]");
+    if (pickButton) {
+      var kind = pickButton.getAttribute("data-pick"), field = pickButton.getAttribute("data-for");
+      mechanismStartPick(kind, layer, function(result) {
+        if (kind === "door") { edgeKey = mechanismEdgeKey(result); var mid = mechanismEdgeMidpoint(result), c = mechanismClampCell(worldToCell(mid.x, mid.y)); form.elements.anchorX.value = c.x + 1; form.elements.anchorY.value = c.y + 1; }
+        else if (kind === "trap") { form.elements.chainFrom.value = result.id; }
+        else { form.elements[field + "X"].value = result.x + 1; form.elements[field + "Y"].value = result.y + 1; }
+        refresh();
+      });
+      return;
+    }
     if (event.target === layer || event.target.closest('[data-action="cancel"]')) layer.remove();
     if (event.target.closest('[data-action="delete"]')) {
       if (appConfirmMessage("mechanism-delete", "Excluir este mecanismo do mapa?")) {
@@ -479,27 +709,37 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
       }
       layer.remove();
     }
+    if (event.target.closest('[data-action="resetWall"]') && old) {
+      mechanismMoveWall(old, null);
+      save(); draw(); refresh();
+    }
   });
   form.addEventListener("submit", function(event) {
     event.preventDefault();
     var data = new FormData(form), selectedType = String(data.get("type") || "pit");
-    var record = old || { id: "trap-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), x: cell.x, y: cell.y, active: true, triggered: false, triggerCount: 0 };
+    var chosenTrigger = String(data.get("trigger") || "step");
+    if (["step", "interact", "door", "wall", "chain"].indexOf(chosenTrigger) < 0) chosenTrigger = "step";
+    if (chosenTrigger === "door" && !edgeKey) { appAlertMessage("mechanism-need-door", "Escolha a porta que dispara este mecanismo (botão “Escolher porta no mapa”)."); return; }
+    if (chosenTrigger === "chain" && !data.get("chainFrom")) { appAlertMessage("mechanism-need-chain", "Escolha qual mecanismo dispara este. Crie o outro mecanismo antes."); return; }
+    var record = old || { id: "trap-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), active: true, triggered: false, triggerCount: 0 };
+    function cellOf(f) { return mechanismClampCell({ x: (Number(data.get(f + "X")) || 1) - 1, y: (Number(data.get(f + "Y")) || 1) - 1 }); }
+    var anchor = cellOf("anchor"), wall = cellOf("wall"), target = cellOf("target");
+    if (selectedType === "movingWall" && old && old.wallMoved && (old.wallX !== wall.x || old.wallY !== wall.y || old.targetX !== target.x || old.targetY !== target.y)) mechanismMoveWall(old, null);
     record.name = String(data.get("name") || MECHANISM_TYPES[selectedType].label).trim().slice(0, 60);
     record.type = selectedType;
-    var chosenTrigger = String(data.get("trigger") || "step");
-    record.trigger = ["step", "interact", "door", "wall", "chain"].indexOf(chosenTrigger) >= 0 ? chosenTrigger : "step";
-    record.chainFrom = record.trigger === "chain" ? String(data.get("chainFrom") || "") : null;
-    record.wallX = Math.max(0, Math.min(COLS - 1, (Number(data.get("wallX")) || 1) - 1));
-    record.wallY = Math.max(0, Math.min(ROWS - 1, (Number(data.get("wallY")) || 1) - 1));
-    if (!old || selectedType !== "movingWall") record.wallMoved = false;
-    record.edgeKey = attachedEdge ? mechanismEdgeKey(attachedEdge) : old && old.edgeKey || null;
+    record.trigger = chosenTrigger;
+    record.chainFrom = chosenTrigger === "chain" ? String(data.get("chainFrom") || "") : null;
+    record.edgeKey = chosenTrigger === "door" ? edgeKey : null;
+    if (chosenTrigger === "door") { var doorEdge = mechanismResolveEdgeKey(edgeKey), doorMid = doorEdge && mechanismEdgeMidpoint(doorEdge); if (doorMid) anchor = mechanismClampCell(worldToCell(doorMid.x, doorMid.y)); }
+    if (selectedType === "movingWall" && chosenTrigger === "wall") anchor = { x: wall.x, y: wall.y };
+    record.x = anchor.x; record.y = anchor.y;
+    record.wallX = wall.x; record.wallY = wall.y;
+    record.targetX = target.x; record.targetY = target.y;
     record.damage = String(data.get("damage") || mechanismDefaultDamage(selectedType)).trim().slice(0, 20);
     record.poisonDamage = String(data.get("poisonDamage") || "4d10").trim().slice(0, 20);
     record.radius = Math.max(1, Math.min(8, Number(data.get("radius")) || 2));
     record.dcDetection = Math.max(1, Math.min(40, Number(data.get("dcDetection")) || 15));
     record.dcDisarm = Math.max(1, Math.min(40, Number(data.get("dcDisarm")) || 15));
-    record.targetX = Math.max(0, Math.min(COLS - 1, (Number(data.get("targetX")) || 1) - 1));
-    record.targetY = Math.max(0, Math.min(ROWS - 1, (Number(data.get("targetY")) || 1) - 1));
     record.message = String(data.get("message") || "").trim().slice(0, 240);
     record.hidden = form.elements.hidden.checked;
     record.discovered = !record.hidden;
@@ -507,8 +747,99 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     record.poisoned = form.elements.poisoned.checked;
     record.active = form.elements.armed.checked;
     record.disarmed = false;
+    if (!old || selectedType !== "movingWall") record.wallMoved = false;
     if (!old) mechanismEnsureState().push(record);
+    mechanismSelectedId = record.id;
     save(); draw(); layer.remove();
+  });
+}
+function mechanismDrawArrow(x1, y1, x2, y2, color) {
+  var ang = Math.atan2(y2 - y1, x2 - x1), head = Math.max(8, 10 / zoom) ;
+  cx.save();
+  cx.strokeStyle = color; cx.fillStyle = color; cx.lineWidth = Math.max(1.5, 2.2 / zoom);
+  cx.setLineDash([7 / zoom, 5 / zoom]);
+  cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();
+  cx.setLineDash([]);
+  cx.beginPath(); cx.moveTo(x2, y2); cx.lineTo(x2 - head * Math.cos(ang - .45), y2 - head * Math.sin(ang - .45)); cx.lineTo(x2 - head * Math.cos(ang + .45), y2 - head * Math.sin(ang + .45)); cx.closePath(); cx.fill();
+  cx.restore();
+}
+function mechanismDrawLabel(text, x, y, color) {
+  cx.save();
+  cx.font = "bold " + (11 / zoom) + "px sans-serif"; cx.textAlign = "center"; cx.textBaseline = "top";
+  var w = cx.measureText(text).width + 6 / zoom;
+  cx.fillStyle = "rgba(0,0,0,.72)"; cx.fillRect(x - w / 2, y, w, 15 / zoom);
+  cx.fillStyle = color || "#fff"; cx.fillText(text, x, y + 2 / zoom);
+  cx.restore();
+}
+function mechanismDrawEditorOverlay() {
+  var traps = mechanismEnsureState();
+  var anchors = {};
+  traps.forEach(function(trap) {
+    if (!trap) return;
+    var spec = mechanismSpec(trap.type), type = MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit;
+    var handles = mechanismHandles(trap), pos = {};
+    handles.forEach(function(h) { pos[h.key] = mechanismHandlePos(trap, h); });
+    var anchorPos = pos.anchor || (pos.wall ? pos.wall : { x: (Number(trap.x) + .5) * CELL, y: (Number(trap.y) + .5) * CELL });
+    anchors[trap.id] = anchorPos;
+    var selected = trap.id === mechanismSelectedId;
+    // Área de efeito (gases)
+    if (mechanismHasField(trap.type, "radius")) {
+      var rc = worldToCell(anchorPos.x, anchorPos.y), r = Math.max(1, Math.min(8, Number(trap.radius) || 2));
+      cx.save();
+      cx.fillStyle = trap.type === "poisonGas" ? "rgba(120,200,70,.16)" : "rgba(170,120,220,.16)";
+      cx.strokeStyle = trap.type === "poisonGas" ? "rgba(120,200,70,.8)" : "rgba(170,120,220,.8)";
+      cx.setLineDash([6 / zoom, 4 / zoom]); cx.lineWidth = Math.max(1.5, 2 / zoom);
+      cx.fillRect((rc.x - r) * CELL, (rc.y - r) * CELL, (r * 2 + 1) * CELL, (r * 2 + 1) * CELL);
+      cx.strokeRect((rc.x - r) * CELL, (rc.y - r) * CELL, (r * 2 + 1) * CELL, (r * 2 + 1) * CELL);
+      cx.restore();
+    }
+    // Porta vinculada
+    if (trap.trigger === "door" && trap.edgeKey) {
+      var edge = mechanismResolveEdgeKey(trap.edgeKey), ends = mechanismEdgeEndpoints(edge);
+      if (ends) {
+        cx.save(); cx.strokeStyle = "#ffd36a"; cx.lineWidth = Math.max(3, 5 / zoom); cx.globalAlpha = .85; cx.lineCap = "round";
+        cx.beginPath(); cx.moveTo(ends.a.x, ends.a.y); cx.lineTo(ends.b.x, ends.b.y); cx.stroke(); cx.restore();
+      }
+    }
+    // Destino (teleporte, parede remota, parede móvel)
+    if (pos.target) {
+      var isWallType = trap.type === "movingWall" || trap.type === "remoteWall";
+      var tc = worldToCell(pos.target.x, pos.target.y), color = isWallType ? "#ffb74d" : "#ba68c8";
+      var from = trap.type === "movingWall" && pos.wall ? pos.wall : anchorPos;
+      mechanismDrawArrow(from.x, from.y, pos.target.x, pos.target.y, color);
+      cx.save(); cx.strokeStyle = color; cx.lineWidth = Math.max(2, 3 / zoom); cx.setLineDash([]);
+      if (isWallType) { cx.fillStyle = "rgba(255,183,77,.22)"; cx.fillRect(tc.x * CELL + 2, tc.y * CELL + 2, CELL - 4, CELL - 4); cx.strokeRect(tc.x * CELL + 2, tc.y * CELL + 2, CELL - 4, CELL - 4); }
+      else { cx.beginPath(); cx.moveTo(pos.target.x, pos.target.y - CELL * .3); cx.lineTo(pos.target.x + CELL * .3, pos.target.y); cx.lineTo(pos.target.x, pos.target.y + CELL * .3); cx.lineTo(pos.target.x - CELL * .3, pos.target.y); cx.closePath(); cx.fillStyle = "rgba(186,104,200,.3)"; cx.fill(); cx.stroke(); }
+      cx.restore();
+      mechanismDrawLabel(trap.type === "movingWall" ? "Destino" : trap.type === "remoteWall" ? "Parede alternada" : "Destino", pos.target.x, pos.target.y + CELL * .34, color);
+    }
+    // Parede que se move
+    if (pos.wall) {
+      var wc = worldToCell(pos.wall.x, pos.wall.y), valid = isCellWall(wc.x, wc.y) || trap.wallMoved;
+      cx.save(); cx.strokeStyle = valid ? "#4dd0e1" : "#ff5252"; cx.lineWidth = Math.max(2, 3 / zoom); cx.fillStyle = valid ? "rgba(77,208,225,.2)" : "rgba(255,82,82,.25)";
+      cx.fillRect(wc.x * CELL + 2, wc.y * CELL + 2, CELL - 4, CELL - 4); cx.strokeRect(wc.x * CELL + 2, wc.y * CELL + 2, CELL - 4, CELL - 4); cx.restore();
+      mechanismDrawLabel(valid ? "Parede" : "⚠ sem parede aqui", pos.wall.x, pos.wall.y + CELL * .34, valid ? "#4dd0e1" : "#ff8a80");
+    }
+    // Marcador do gatilho
+    if (pos.anchor) {
+      cx.save();
+      cx.globalAlpha = trap.active ? 1 : .5;
+      cx.fillStyle = trap.hidden ? "rgba(150,105,35,.92)" : "rgba(105,35,37,.92)";
+      cx.strokeStyle = selected ? "#ffffff" : trap.active ? "#ffd36a" : "#9299a5"; cx.lineWidth = Math.max(2, (selected ? 4 : 2.5) / zoom);
+      cx.beginPath(); cx.arc(pos.anchor.x, pos.anchor.y, Math.max(10, CELL * .24), 0, Math.PI * 2); cx.fill(); cx.stroke();
+      cx.fillStyle = "#fff"; cx.font = "bold " + Math.max(11, CELL * .3) + "px sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
+      cx.fillText(type.icon, pos.anchor.x, pos.anchor.y + 1 / zoom);
+      cx.restore();
+      var trigIcon = ({ step: "👣", interact: "✋", door: "🚪", wall: "🔘", chain: "⛓" })[trap.trigger] || "";
+      mechanismDrawLabel(trigIcon + " " + (trap.name || type.label) + (trap.active ? "" : " (desarmado)"), pos.anchor.x, pos.anchor.y + CELL * .3, "#fff1c7");
+    }
+  });
+  // Cadeias: seta do mecanismo de origem até o disparado
+  traps.forEach(function(trap) {
+    if (!trap || trap.trigger !== "chain" || !trap.chainFrom || !anchors[trap.chainFrom] || !anchors[trap.id]) return;
+    var a = anchors[trap.chainFrom], b = anchors[trap.id];
+    mechanismDrawArrow(a.x, a.y, b.x, b.y, "#b388ff");
+    mechanismDrawLabel("⛓ aciona", (a.x + b.x) / 2, (a.y + b.y) / 2, "#d1c4e9");
   });
 }
 function drawMapMechanisms() {
@@ -525,36 +856,21 @@ function drawMapMechanisms() {
     cx.fillRect(gx * CELL, gy * CELL, CELL, CELL);
     cx.restore();
   }
-  if (appMode === "editor" && Array.isArray(state.traps)) state.traps.forEach(function(t) {
-    if (!t || t.type !== "movingWall") return;
-    var a = { x: Number(t.wallX != null ? t.wallX : t.x), y: Number(t.wallY != null ? t.wallY : t.y) }, b = { x: Number(t.targetX) || 0, y: Number(t.targetY) || 0 };
-    cx.save();
-    cx.setLineDash([6 / zoom, 4 / zoom]);
-    cx.lineWidth = Math.max(1.5, 2 / zoom);
-    cx.strokeStyle = "#4dd0e1"; cx.strokeRect(a.x * CELL + 2, a.y * CELL + 2, CELL - 4, CELL - 4);
-    cx.strokeStyle = "#ffb74d"; cx.strokeRect(b.x * CELL + 2, b.y * CELL + 2, CELL - 4, CELL - 4);
-    cx.strokeStyle = "rgba(255,255,255,.7)";
-    cx.beginPath(); cx.moveTo((a.x + .5) * CELL, (a.y + .5) * CELL); cx.lineTo((b.x + .5) * CELL, (b.y + .5) * CELL); cx.stroke();
-    cx.restore();
-  });
   if (!Array.isArray(state.traps)) return;
+  if (appMode === "editor") { mechanismDrawEditorOverlay(); return; }
   mechanismEnsureState().forEach(function(trap) {
-    if (!trap || (appMode !== "editor" && !trap.active && !trap.opened)) return;
-    if (appMode !== "editor" && trap.hidden && !trap.discovered) return;
+    if (!trap || (!trap.active && !trap.opened)) return;
+    if (trap.hidden && !trap.discovered) return;
     var trapPosition = mechanismTrapPosition(trap);
-    var point = trap.edgeKey ? { x: trapPosition.x, y: trapPosition.y } : cellCenter(Number(trap.x), Number(trap.y));
+    var point = trap.edgeKey ? { x: trapPosition.x, y: trapPosition.y } : cellCenter(trapPosition.cell.x, trapPosition.cell.y);
     var type = MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit;
     cx.save();
     cx.globalAlpha = trap.active ? 0.96 : 0.45;
-    cx.fillStyle = trap.opened ? "rgba(8,8,10,.94)" : trap.hidden && appMode === "editor" ? "rgba(150,105,35,.88)" : "rgba(105,35,37,.88)";
+    cx.fillStyle = trap.opened ? "rgba(8,8,10,.94)" : "rgba(105,35,37,.88)";
     cx.strokeStyle = trap.active ? "#ffd36a" : "#9299a5"; cx.lineWidth = 2 / zoom;
     cx.beginPath(); cx.arc(point.x, point.y, Math.max(9, CELL * .22), 0, Math.PI * 2); cx.fill(); cx.stroke();
     cx.fillStyle = "#fff"; cx.font = "bold " + Math.max(11, CELL * .28) + "px sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
-    cx.fillText(trap.opened ? "⬛" : type.icon, point.x, point.y + 1 / zoom);
-    if (appMode === "editor") {
-      cx.fillStyle = "#fff1c7"; cx.font = "bold " + Math.max(8, 10 / zoom) + "px sans-serif";
-      cx.fillText(trap.active ? "ARMADILHA" : "DESARMADA", point.x, point.y + CELL * .38);
-    }
+    cx.fillText(trap.opened ? "⬛" : (trap.trigger === "wall" ? "🔘" : type.icon), point.x, point.y + 1 / zoom);
     cx.restore();
   });
 }
@@ -584,41 +900,97 @@ interactWithEdge = function(edge) {
 };
 var mechanismBasePointerDown = onPointerDown;
 onPointerDown = function(event) {
-  if (appMode === "editor" && tool === "mechanism" && !isHexMap() && cv) {
-    event.preventDefault();
-    if (cv.setPointerCapture) cv.setPointerCapture(event.pointerId);
-    var rect = cv.getBoundingClientRect(), world = screenToWorld(event.clientX - rect.left, event.clientY - rect.top), cell = worldToCell(world.x, world.y);
-    if (cell.x < 0 || cell.y < 0 || cell.x >= COLS || cell.y >= ROWS) return;
-    var attachedEdge = mechanismEdgeAt(world.x, world.y);
-    if (attachedEdge) {
-      var key = mechanismEdgeKey(attachedEdge), midpoint = mechanismEdgeMidpoint(attachedEdge), anchor = worldToCell(midpoint.x, midpoint.y);
-      if (anchor.x < 0 || anchor.y < 0 || anchor.x >= COLS || anchor.y >= ROWS) anchor = cell;
-      var edgeTrap = mechanismEnsureState().find(function(item) { return item && item.edgeKey === key; }) || null;
-      mechanismOpenEditor(anchor, edgeTrap, attachedEdge);
-    } else mechanismOpenEditor(cell, mechanismFindAt(cell.x, cell.y));
-    return;
-  }
-  if (appMode !== "editor" && !isHexMap() && tool === "select" && cv) {
-    var player = currentPlayer(), rectPlayer = cv.getBoundingClientRect();
-    if (player) {
-      var point = screenToWorld(event.clientX - rectPlayer.left, event.clientY - rectPlayer.top), cellPlayer = worldToCell(point.x, point.y);
-      var trap = mechanismFindAt(cellPlayer.x, cellPlayer.y);
-      if (trap && trap.trigger === "wall" && trap.active && (trap.discovered || !trap.hidden) && isCellWall(cellPlayer.x, cellPlayer.y)) {
-        var leverCells = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(function(d) { return { x: cellPlayer.x + d[0], y: cellPlayer.y + d[1] }; }).filter(function(c) {
-          return c.x >= 0 && c.y >= 0 && c.x < COLS && c.y < ROWS && !isCellWall(c.x, c.y);
-        });
-        approachCellsThen(leverCells, function() {
-          var actor = currentPlayer();
-          if (actor && !actor.morto && trap.active) mechanismActivate(trap, actor, actor.x, actor.y);
-        });
+  if (!isHexMap() && cv) {
+    var rectM = cv.getBoundingClientRect(), worldM = screenToWorld(event.clientX - rectM.left, event.clientY - rectM.top), cellM = worldToCell(worldM.x, worldM.y);
+    // 1) Escolhendo uma posição pelo mapa a partir do diálogo
+    if (mechanismPick && event.button === 0 && !space && !(appMode === "editor" && tool === "pan")) {
+      event.preventDefault();
+      mechanismHandlePick(worldM, cellM);
+      return;
+    }
+    // 2) Editor: arrastar marcadores ou criar/editar
+    if (appMode === "editor" && tool === "mechanism" && event.button === 0 && !space) {
+      event.preventDefault();
+      if (cv.setPointerCapture) cv.setPointerCapture(event.pointerId);
+      var hit = mechanismNearestHandle(worldM, false);
+      if (hit) {
+        mechanismSelectedId = hit.trap.id;
+        mechanismDragState = { trap: hit.trap, key: hit.handle.key, moved: false, sx: event.clientX, sy: event.clientY, preview: null };
+        draw();
         return;
       }
-      if (trap && (trap.discovered || !trap.hidden) && Math.abs(player.x - cellPlayer.x) <= 0 && Math.abs(player.y - cellPlayer.y) <= 0) {
-        mechanismDisarmAt(trap, player); return;
+      if (cellM.x < 0 || cellM.y < 0 || cellM.x >= COLS || cellM.y >= ROWS) return;
+      var attachedEdge = mechanismEdgeAt(worldM.x, worldM.y);
+      if (attachedEdge) {
+        var key = mechanismEdgeKey(attachedEdge), midpoint = mechanismEdgeMidpoint(attachedEdge), anchor = worldToCell(midpoint.x, midpoint.y);
+        if (anchor.x < 0 || anchor.y < 0 || anchor.x >= COLS || anchor.y >= ROWS) anchor = cellM;
+        var edgeTrap = mechanismEnsureState().find(function(item) { return item && item.edgeKey === key; }) || null;
+        mechanismOpenEditor(anchor, edgeTrap, attachedEdge);
+      } else mechanismOpenEditor(cellM, null);
+      return;
+    }
+    // 3) Modo jogador: alavancas na parede, interação com o tile e desarmar
+    if (appMode !== "editor") {
+      tool = "select";
+      var player = currentPlayer();
+      if (player && cellM.x >= 0 && cellM.y >= 0 && cellM.x < COLS && cellM.y < ROWS) {
+        var trapM = mechanismFindAt(cellM.x, cellM.y);
+        var usable = trapM && trapM.active && (trapM.discovered || !trapM.hidden);
+        if (usable && trapM.trigger === "wall" && isCellWall(cellM.x, cellM.y)) {
+          event.preventDefault();
+          runOrDeferMove(event, function() {
+            var neighbors = mechanismOpenNeighbors(cellM, false);
+            if (!neighbors.length) { mechanismToast("Não há como chegar perto desta parede."); return; }
+            approachCellsThen(neighbors, function() {
+              var actor = currentPlayer();
+              if (actor && !actor.morto && trapM.active) mechanismActivate(trapM, actor, actor.x, actor.y);
+            });
+          });
+          return;
+        }
+        if (usable && trapM.trigger === "interact") {
+          event.preventDefault();
+          runOrDeferMove(event, function() {
+            approachCellsThen(mechanismOpenNeighbors(cellM, true), function() {
+              var actor = currentPlayer();
+              if (actor && !actor.morto && trapM.active) mechanismDisarmAt(trapM, actor);
+            });
+          });
+          return;
+        }
+        if (usable && trapM.trigger !== "chain" && player.x === cellM.x && player.y === cellM.y) {
+          mechanismDisarmAt(trapM, player);
+          return;
+        }
       }
     }
   }
   return mechanismBasePointerDown(event);
+};
+var mechanismBasePointerMove = onPointerMove;
+onPointerMove = function(e) {
+  var st = mechanismDragState;
+  if (st && cv && !isHexMap()) {
+    var rect = cv.getBoundingClientRect(), world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+    if (!st.moved && Math.abs(e.clientX - st.sx) + Math.abs(e.clientY - st.sy) > 5) st.moved = true;
+    if (st.moved) { st.preview = world; previewPointer = world; draw(); }
+    return;
+  }
+  return mechanismBasePointerMove(e);
+};
+var mechanismBasePointerUp = onPointerUp;
+onPointerUp = function() {
+  var st = mechanismDragState;
+  if (st) {
+    mechanismDragState = null;
+    if (st.moved && st.preview) mechanismCommitDrag(st, st.preview);
+    else {
+      var trap = st.trap, edge = trap.edgeKey ? mechanismResolveEdgeKey(trap.edgeKey) : null;
+      mechanismOpenEditor({ x: Number(trap.x), y: Number(trap.y) }, trap, edge && trap.trigger === "door" ? edge : null);
+    }
+    draw();
+  }
+  return mechanismBasePointerUp.apply(this, arguments);
 };
 var mechanismBaseCheckPassive = checkPassiveSecretDetection;
 checkPassiveSecretDetection = function(player) {

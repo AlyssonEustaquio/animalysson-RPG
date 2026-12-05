@@ -322,7 +322,8 @@ function runPlayerInteract(player, range) {
         }
       }
     });
-    lines.push(changed.length ? changed.join(" ") : "Nenhum mecanismo secreto descoberto está ao alcance imediato.");
+    if (typeof mechanismInteractNearby === "function") mechanismInteractNearby(player, changed);
+    lines.push(changed.length ? changed.join(" ") : "Nenhum mecanismo ou passagem secreta descoberta está ao alcance imediato.");
     save();
     draw();
     playerActionResult("✋ Interagir", lines);
