@@ -326,6 +326,7 @@ function mechanismStartAnim(anim) {
 function mechanismAnimsStep() {
   var now = performance.now(), changed = false, finished = [];
   mechanismAnims.slice().forEach(function(a) {
+    if (a.kind === "custom") return;
     var t = a.dur > 0 ? Math.min(1, (now - a.t0) / a.dur) : 1, e = t >= 1 ? 1 : mechanismEase(t);
     if (a.kind === "parede") {
       a.pos = { x: a.from.x + (a.to.x - a.from.x) * e, y: a.from.y + (a.to.y - a.from.y) * e };
@@ -360,6 +361,7 @@ function mechanismAnimsStep() {
 }
 function mechanismDrawAnims() {
   mechanismAnims.forEach(function(a) {
+    if (a.kind === "custom") return;
     cx.save();
     if (a.kind === "parede") {
       var px = a.pos.x * CELL, py = a.pos.y * CELL, material = structMaterialKey(a.meta && a.meta.material, "pedra");
@@ -757,6 +759,11 @@ function mechanismOpenNeighbors(cell, includeSelf) {
 
 /* ===== Escolher posições no mapa (para o diálogo) ===== */
 var mechanismPick = null, mechanismPickHover = null, mechanismSelectedId = null, mechanismDragState = null, mechanismPickKeyBound = false;
+function mechanismCancelPick(closeDialog) {
+  var pick = mechanismPick;
+  mechanismEndPick();
+  if (closeDialog && pick && pick.layer) pick.layer.remove();
+}
 function mechanismEndPick() {
   var pick = mechanismPick;
   mechanismPick = null;
@@ -776,12 +783,22 @@ function mechanismStartPick(kind, layer, onDone, cfgFn) {
   banner.id = "mp-mech-pick-banner";
   banner.className = "mp-mech-pick-banner";
   banner.innerHTML = "<span>📍 " + (texts[kind] || texts.cell) + "</span><button type=\"button\">Cancelar</button>";
+  banner.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483000;display:flex;gap:10px;align-items:center;max-width:94vw;padding:10px 14px;border:1px solid #3484a5;border-radius:10px;background:rgba(10,30,42,.97);color:#fff;font:13px sans-serif;box-shadow:0 6px 24px #000";
+  banner.querySelector("button").style.cssText = "padding:7px 12px;border:1px solid #9b424b;border-radius:7px;background:#702b35;color:#fff;cursor:pointer";
   banner.querySelector("button").onclick = function() { mechanismEndPick(); };
+  banner.querySelector("button").textContent = "Cancelar (Esc)";
   R.querySelector("#mp-root").appendChild(banner);
   if (cv) cv.style.cursor = "crosshair";
   if (!mechanismPickKeyBound) {
     mechanismPickKeyBound = true;
-    document.addEventListener("keydown", function(ev) { if (ev.key === "Escape" && mechanismPick) mechanismEndPick(); });
+    window.addEventListener("keydown", function(ev) { if (ev.key === "Escape" && mechanismPick) { ev.preventDefault(); ev.stopPropagation(); mechanismEndPick(); } }, true);
+    // Clicar em qualquer botão de ferramenta/menu enquanto escolhe cancela a escolha e fecha o diálogo.
+    R.addEventListener("click", function(ev) {
+      if (!mechanismPick) return;
+      var btn = ev.target && ev.target.closest ? ev.target.closest("button, [data-t]") : null;
+      if (!btn || btn.closest("#mp-mech-pick-banner")) return;
+      mechanismCancelPick(true);
+    }, true);
   }
 }
 function mechanismHandlePick(world, cell) {
@@ -816,7 +833,7 @@ function mechanismHandles(trap) {
   if (doorMid) list.push({ key: "anchor", x: doorMid.x, y: doorMid.y, door: true });
   else if (!(trap.type === "movingWall" && trap.trigger === "wall")) list.push({ key: "anchor", x: (Number(trap.x) + .5) * CELL, y: (Number(trap.y) + .5) * CELL });
   var cfgH = trap.type === "movingWall" ? mechanismWallConfig(trap) : null;
-  if (cfgH && cfgH.kind === "muro") {
+  if (cfgH && cfgH.kind === "muro" && !cfgH.custom) {
     var mc = mechanismMuroClamp(cfgH), mo = mechanismMuroMid(mc.dir, mc.origin.x, mc.origin.y, mc.len), md = mechanismMuroMid(mc.dir, mc.dest.x, mc.dest.y, mc.len);
     list.push({ key: "target", x: md.x, y: md.y });
     list.push({ key: "wall", x: mo.x, y: mo.y });
@@ -912,6 +929,10 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     '<label class="mp-mechanism-field" data-f="wallKind">Tipo de parede<select name="wallKind"><option value="parede"' + (kindV === "parede" ? " selected" : "") + '>Parede (tile inteiro)</option><option value="muro"' + (kindV === "muro" ? " selected" : "") + '>Muro (linha entre tiles)</option></select></label>' +
     '<label class="mp-mechanism-field" data-f="duration">Tempo do movimento (segundos)<input name="duration" type="number" min="0" max="120" step="0.1" value="' + escFn(durV) + '"><small>0 = instantâneo</small></label>' +
     '<input type="hidden" name="muroLen" value="' + escFn(lenV) + '">' +
+    '<input type="hidden" name="muroId" value="' + escFn(old && old.muroId || "") + '">' +
+    '<input type="hidden" name="muroBase" value="' + escFn(old && old.muroBase ? JSON.stringify(old.muroBase) : "") + '">' +
+    '<input type="hidden" name="muroDX" value="' + escFn(old && old.muroDX || 0) + '">' +
+    '<input type="hidden" name="muroDY" value="' + escFn(old && old.muroDY || 0) + '">' +
     '<input type="hidden" name="muroDir" value="' + dirV + '">' +
     posRow("wall", "Parede que se move (tile atual)", wallV, "wall", "Precisa ser um tile de parede. Vira o marcador azul no mapa.") +
     '<div class="mp-mechanism-field full" data-f="muroFrom"><span>Muro que se move</span><div class="mp-mech-pos"><span class="mp-mech-status" data-role="muroFromStatus"></span><button type="button" data-pick="edgeFrom">📍 Escolher muro no mapa</button></div></div>' +
@@ -943,7 +964,12 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     show("duration", isMW);
     show("muroFrom", isMuroKind);
     show("muroTo", isMuroKind);
-    if (isMuroKind) {
+    if (isMuroKind && formCfg().custom) {
+      var fcc = formCfg(), citem = mechanismCustomItem(fcc.id), cc = mechanismCustomCfg(fcc);
+      function r1(v) { return Math.round(v / CELL * 10) / 10; }
+      layer.querySelector('[data-role="muroFromStatus"]').textContent = citem ? "✔ Muro selecionado inteiro: de (" + r1(cc.base.x1) + ", " + r1(cc.base.y1) + ") até (" + r1(cc.base.x2) + ", " + r1(cc.base.y2) + ")" : "⚠ Esse muro não existe mais. Escolha outro no mapa.";
+      layer.querySelector('[data-role="muroToStatus"]').textContent = !fcc.dx && !fcc.dy ? "⚠ Escolha o destino no mapa." : mechanismLineInBounds(cc.dest) ? "✔ Desloca " + fcc.dx + " coluna(s) e " + fcc.dy + " linha(s)" : "⚠ Destino fora do mapa";
+    } else if (isMuroKind) {
       var mcfg = mechanismMuroClamp(formCfg());
       function muroText(p) { return (mcfg.dir === "h" ? "linha horizontal" : "linha vertical") + ", coluna " + (p.x + 1) + ", linha " + (p.y + 1); }
       var originOk = mechanismMuroSegs(mcfg.dir, mcfg.origin.x, mcfg.origin.y, mcfg.len, 0, 0).every(function(e) { return mechanismMuroInBounds(e) && getEdgeVal(e); });
@@ -977,9 +1003,26 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     refresh();
   });
   function formCfg() {
-    return { dir: form.elements.muroDir.value === "v" ? "v" : "h", len: Math.max(1, Math.min(Math.max(COLS, ROWS), Math.round(Number(form.elements.muroLen.value) || 1))), origin: { x: (Number(form.elements.wallX.value) || 1) - 1, y: (Number(form.elements.wallY.value) || 1) - 1 }, dest: { x: (Number(form.elements.targetX.value) || 1) - 1, y: (Number(form.elements.targetY.value) || 1) - 1 } };
+    var base = null;
+    try { base = form.elements.muroBase.value ? JSON.parse(form.elements.muroBase.value) : null; } catch (err) { base = null; }
+    var id = form.elements.muroId.value || null;
+    return {
+      dir: form.elements.muroDir.value === "v" ? "v" : "h",
+      len: Math.max(1, Math.min(Math.max(COLS, ROWS), Math.round(Number(form.elements.muroLen.value) || 1))),
+      origin: { x: (Number(form.elements.wallX.value) || 1) - 1, y: (Number(form.elements.wallY.value) || 1) - 1 },
+      dest: { x: (Number(form.elements.targetX.value) || 1) - 1, y: (Number(form.elements.targetY.value) || 1) - 1 },
+      custom: !!(id && base), id: id, base: base,
+      dx: Math.round(Number(form.elements.muroDX.value) || 0), dy: Math.round(Number(form.elements.muroDY.value) || 0)
+    };
+  }
+  function writeCustom(r) {
+    form.elements.muroId.value = r.id || "";
+    form.elements.muroBase.value = r.base ? JSON.stringify(r.base) : "";
+    form.elements.muroDX.value = r.dx || 0;
+    form.elements.muroDY.value = r.dy || 0;
   }
   function writeMuro(r) {
+    writeCustom({ id: "", base: null, dx: 0, dy: 0 });
     form.elements.muroDir.value = r.dir;
     form.elements.muroLen.value = r.len;
     form.elements.wallX.value = r.origin.x + 1; form.elements.wallY.value = r.origin.y + 1;
@@ -987,6 +1030,7 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
   }
   form.elements.wallKind.addEventListener("change", function() {
     if (form.elements.wallKind.value === "muro") {
+      writeCustom({ id: "", base: null, dx: 0, dy: 0 });
       var c = mechanismClampCell({ x: (Number(form.elements.anchorX.value) || 1) - 1, y: (Number(form.elements.anchorY.value) || 1) - 1 });
       writeMuro(mechanismMuroClamp({ dir: "h", len: 1, origin: { x: c.x, y: c.y }, dest: { x: c.x, y: Math.min(ROWS, c.y + 3) } }));
     } else {
@@ -1004,7 +1048,14 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
       mechanismStartPick(kind, layer, function(result) {
         if (kind === "door") { edgeKey = mechanismEdgeKey(result); var mid = mechanismEdgeMidpoint(result), c = mechanismClampCell(worldToCell(mid.x, mid.y)); form.elements.anchorX.value = c.x + 1; form.elements.anchorY.value = c.y + 1; }
         else if (kind === "trap") { form.elements.chainFrom.value = result.id; }
-        else if (kind === "edgeFrom" || kind === "edgeTo") { writeMuro(mechanismMuroDragResult(formCfg(), kind === "edgeFrom" ? "wall" : "target", result.world)); }
+        else if (kind === "edgeFrom" || kind === "edgeTo") {
+          var now = formCfg();
+          if (kind === "edgeFrom") {
+            if (mechanismCustomLineAt(result.world)) writeCustom(mechanismCustomDragResult(now, "wall", result.world));
+            else writeMuro(mechanismMuroDragResult(now, "wall", result.world));
+          } else if (now.custom) writeCustom(mechanismCustomDragResult(now, "target", result.world));
+          else writeMuro(mechanismMuroDragResult(now, "target", result.world));
+        }
         else { form.elements[field + "X"].value = result.x + 1; form.elements[field + "Y"].value = result.y + 1; }
         refresh();
       }, formCfg);
@@ -1033,7 +1084,15 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     function cellOf(f) { return mechanismClampCell({ x: (Number(data.get(f + "X")) || 1) - 1, y: (Number(data.get(f + "Y")) || 1) - 1 }); }
     var anchor = cellOf("anchor"), wall = cellOf("wall"), target = cellOf("target");
     var wallKindSel = String(data.get("wallKind") || "parede") === "muro" ? "muro" : "parede", muroRes = null;
-    if (selectedType === "movingWall" && wallKindSel === "muro") {
+    var customCfg = formCfg();
+    if (selectedType === "movingWall" && wallKindSel === "muro" && customCfg.custom) {
+      var cItem = mechanismCustomItem(customCfg.id), cView = mechanismCustomCfg(customCfg);
+      if (!cItem && !(old && old.wallMoved)) { appAlertMessage("mechanism-need-muro", "Esse muro não existe mais. Escolha outro no botão “Escolher muro no mapa”."); return; }
+      if (!customCfg.dx && !customCfg.dy) { appAlertMessage("mechanism-need-dest", "Escolha o destino do muro no mapa."); return; }
+      if (!mechanismLineInBounds(cView.dest)) { appAlertMessage("mechanism-bad-dest", "O destino deixaria o muro fora do mapa."); return; }
+      var cmo = mechanismLineMid(cView.base), cmd = mechanismLineMid(cView.dest), cco = worldToCell(cmo.x, cmo.y), ccd = worldToCell(cmd.x, cmd.y);
+      wall = mechanismClampCell(cco); target = mechanismClampCell(ccd);
+    } else if (selectedType === "movingWall" && wallKindSel === "muro") {
       muroRes = mechanismMuroClamp(formCfg());
       var originGood = mechanismMuroSegs(muroRes.dir, muroRes.origin.x, muroRes.origin.y, muroRes.len, 0, 0).every(function(e) { return mechanismMuroInBounds(e) && getEdgeVal(e); });
       if (!originGood && !(old && old.wallMoved)) { appAlertMessage("mechanism-need-muro", "Escolha um muro existente no botão “Escolher muro no mapa”."); return; }
@@ -1051,6 +1110,11 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
       else anchor = { x: wall.x, y: wall.y };
     }
     record.wallKind = wallKindSel;
+    var useCustom = selectedType === "movingWall" && wallKindSel === "muro" && customCfg.custom;
+    record.muroId = useCustom ? customCfg.id : null;
+    record.muroBase = useCustom ? customCfg.base : null;
+    record.muroDX = useCustom ? customCfg.dx : 0;
+    record.muroDY = useCustom ? customCfg.dy : 0;
     record.muroDir = muroRes ? muroRes.dir : "h";
     record.muroLen = muroRes ? muroRes.len : Math.max(1, Math.min(Math.max(COLS, ROWS), Math.round(Number(data.get("muroLen")) || 1)));
     var durationValue = Number(data.get("duration"));
@@ -1134,7 +1198,7 @@ function mechanismDrawEditorOverlay() {
     var spec = mechanismSpec(trap.type), type = MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit;
     var handles = mechanismHandles(trap), pos = {};
     handles.forEach(function(h) { pos[h.key] = mechanismHandlePos(trap, h); });
-    var cfgM = trap.type === "movingWall" ? mechanismWallConfig(trap) : null, isMuro = !!cfgM && cfgM.kind === "muro", muroView = null;
+    var cfgM = trap.type === "movingWall" ? mechanismWallConfig(trap) : null, isCustomMuro = !!cfgM && cfgM.kind === "muro" && !!cfgM.custom, isMuro = !!cfgM && cfgM.kind === "muro" && !cfgM.custom, muroView = null;
     if (isMuro) {
       var dst = mechanismDragState;
       muroView = dst && dst.trap === trap && dst.moved && dst.preview && (dst.key === "wall" || dst.key === "target") ? mechanismMuroDragResult(cfgM, dst.key, dst.preview) : mechanismMuroClamp(cfgM);
@@ -1175,7 +1239,7 @@ function mechanismDrawEditorOverlay() {
       mechanismDrawLabel(muroOk ? "Muro" : "⚠ sem muro aqui", pos.wall.x, pos.wall.y + CELL * .2, muroOk ? "#4dd0e1" : "#ff8a80");
       mechanismDrawLabel("Destino do muro", pos.target.x, pos.target.y + CELL * .2, "#ffb74d");
     }
-    if (pos.target && !isMuro) {
+    if (pos.target && !isMuro && !isCustomMuro) {
       var isWallType = trap.type === "movingWall" || trap.type === "remoteWall";
       var tc = worldToCell(pos.target.x, pos.target.y), color = isWallType ? "#ffb74d" : "#ba68c8";
       var from = trap.type === "movingWall" && pos.wall ? pos.wall : anchorPos;
@@ -1187,7 +1251,7 @@ function mechanismDrawEditorOverlay() {
       mechanismDrawLabel(trap.type === "movingWall" ? "Destino" : trap.type === "remoteWall" ? "Parede alternada" : "Destino", pos.target.x, pos.target.y + CELL * .34, color);
     }
     // Parede que se move
-    if (pos.wall && !isMuro) {
+    if (pos.wall && !isMuro && !isCustomMuro) {
       var wc = worldToCell(pos.wall.x, pos.wall.y), valid = isCellWall(wc.x, wc.y) || trap.wallMoved;
       cx.save(); cx.strokeStyle = valid ? "#4dd0e1" : "#ff5252"; cx.lineWidth = Math.max(2, 3 / zoom); cx.fillStyle = valid ? "rgba(77,208,225,.2)" : "rgba(255,82,82,.25)";
       cx.fillRect(wc.x * CELL + 2, wc.y * CELL + 2, CELL - 4, CELL - 4); cx.strokeRect(wc.x * CELL + 2, wc.y * CELL + 2, CELL - 4, CELL - 4); cx.restore();
@@ -1276,6 +1340,7 @@ var mechanismBasePointerDown = onPointerDown;
 onPointerDown = function(event) {
   if (!isHexMap() && cv) {
     var rectM = cv.getBoundingClientRect(), worldM = screenToWorld(event.clientX - rectM.left, event.clientY - rectM.top), cellM = worldToCell(worldM.x, worldM.y);
+    if (mechanismPick && event.button === 2) { event.preventDefault(); mechanismEndPick(); return; }
     // 1) Escolhendo uma posição pelo mapa a partir do diálogo
     if (mechanismPick && event.button === 0 && !space && !(appMode === "editor" && tool === "pan")) {
       event.preventDefault();
@@ -1411,4 +1476,221 @@ performActiveSecretSearch = function(cell) {
   });
   save(); draw();
   appAlertMessage("mechanism-search", found.length ? "Você encontrou: " + found.join(", ") + "." : "Você não encontrou passagens secretas ou armadilhas nesta área.");
+};
+
+/* ===== Muro de linha livre (a linha criada pela ferramenta Muro): seleciona o muro inteiro e o move suavemente ===== */
+function mechanismCustomItem(id) {
+  if (!id) return null;
+  var list = state && state.customEdges || [];
+  for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
+  return null;
+}
+function mechanismCustomLineAt(world) {
+  var hit = customEdgeAt(world.x, world.y, Math.max(CELL * .3, 12 / zoom));
+  if (!hit || !hit.custom) return null;
+  if (!hit.custom.id) hit.custom.id = "line-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+  return hit.custom;
+}
+function mechanismLineCoords(it) { return { x1: Number(it.x1), y1: Number(it.y1), x2: Number(it.x2), y2: Number(it.y2) }; }
+function mechanismLineShift(l, dx, dy) { return { x1: l.x1 + dx, y1: l.y1 + dy, x2: l.x2 + dx, y2: l.y2 + dy }; }
+function mechanismLineMid(l) { return { x: (l.x1 + l.x2) / 2, y: (l.y1 + l.y2) / 2 }; }
+function mechanismLineInBounds(l) {
+  var W = COLS * CELL, H = ROWS * CELL, eps = 0.5;
+  return [[l.x1, l.y1], [l.x2, l.y2]].every(function(p) { return p[0] >= -eps && p[1] >= -eps && p[0] <= W + eps && p[1] <= H + eps; });
+}
+function mechanismCustomCfg(cfg) {
+  var base = cfg.base;
+  return { base: base, dx: cfg.dx, dy: cfg.dy, dest: base ? mechanismLineShift(base, cfg.dx * CELL, cfg.dy * CELL) : null };
+}
+// Resultado de apontar no mapa: "wall" escolhe o muro sob o ponteiro; "target" leva o centro do muro até o ponteiro (em tiles inteiros).
+function mechanismCustomDragResult(cfg, key, world) {
+  var id = cfg.id, base = cfg.base, dx = cfg.dx, dy = cfg.dy;
+  if (key === "wall") {
+    var line = mechanismCustomLineAt(world);
+    if (line) { id = line.id; base = mechanismLineCoords(line); }
+  } else if (base) {
+    var mid = mechanismLineMid(base);
+    dx = Math.round((world.x - mid.x) / CELL); dy = Math.round((world.y - mid.y) / CELL);
+  }
+  return { id: id, base: base, dx: dx, dy: dy };
+}
+function mechanismDrawLineBar(l, color, width, dashed) {
+  cx.save(); cx.lineCap = "round"; cx.lineWidth = width; cx.strokeStyle = color;
+  if (dashed) cx.setLineDash([10 / zoom, 6 / zoom]);
+  cx.beginPath(); cx.moveTo(l.x1, l.y1); cx.lineTo(l.x2, l.y2); cx.stroke(); cx.restore();
+}
+function mechanismMoveMuroCustom(trap, cfg, instant) {
+  var item = mechanismCustomItem(cfg.id);
+  if (!item) return "O mecanismo range, mas o muro que deveria se mover não está mais lá.";
+  if (!cfg.dx && !cfg.dy) return "Nada se move: o destino é o mesmo lugar do muro.";
+  var c = mechanismCustomCfg(cfg), from = mechanismLineCoords(item), to = trap.wallMoved ? c.base : c.dest;
+  if (!mechanismLineInBounds(to)) return "O mecanismo range, mas o muro não tem como ir para fora do mapa.";
+  if (instant || cfg.duration <= 0) {
+    item.x1 = to.x1; item.y1 = to.y1; item.x2 = to.x2; item.y2 = to.y2;
+    trap.wallMoved = !trap.wallMoved;
+    mechanismInvalidateVision();
+    return "";
+  }
+  mechanismStartAnim({ trap: trap, kind: "custom", item: item, from: from, to: to, dur: cfg.duration * 1000, lastVis: 0 });
+  return "";
+}
+
+var mechanismBaseWallConfig = mechanismWallConfig;
+mechanismWallConfig = function(trap) {
+  var cfg = mechanismBaseWallConfig(trap);
+  cfg.custom = cfg.kind === "muro" && !!trap.muroId && !!trap.muroBase;
+  cfg.id = trap.muroId || null;
+  cfg.base = trap.muroBase || null;
+  cfg.dx = Math.round(Number(trap.muroDX) || 0);
+  cfg.dy = Math.round(Number(trap.muroDY) || 0);
+  return cfg;
+};
+var mechanismBaseMoveWall = mechanismMoveWall;
+mechanismMoveWall = function(trap, token, instant) {
+  if (trap && !(trap.wallMoving && mechanismAnims.some(function(a) { return a.trap === trap; }))) {
+    var cfg = mechanismWallConfig(trap);
+    if (cfg.custom) { trap.wallMoving = false; return mechanismMoveMuroCustom(trap, cfg, instant); }
+  }
+  return mechanismBaseMoveWall(trap, token, instant);
+};
+var mechanismBaseAnimsStep = mechanismAnimsStep;
+mechanismAnimsStep = function() {
+  var now = performance.now();
+  mechanismAnims.slice().forEach(function(a) {
+    if (a.kind !== "custom") return;
+    var t = a.dur > 0 ? Math.min(1, (now - a.t0) / a.dur) : 1, e = t >= 1 ? 1 : mechanismEase(t);
+    a.item.x1 = a.from.x1 + (a.to.x1 - a.from.x1) * e; a.item.y1 = a.from.y1 + (a.to.y1 - a.from.y1) * e;
+    a.item.x2 = a.from.x2 + (a.to.x2 - a.from.x2) * e; a.item.y2 = a.from.y2 + (a.to.y2 - a.from.y2) * e;
+    if (now - a.lastVis > 90 || t >= 1) { a.lastVis = now; mechanismInvalidateVision(); }
+    if (t >= 1) {
+      mechanismAnims.splice(mechanismAnims.indexOf(a), 1);
+      a.trap.wallMoved = !a.trap.wallMoved;
+      a.trap.wallMoving = false;
+      save();
+    }
+  });
+  mechanismBaseAnimsStep();
+};
+var mechanismBaseDrawAnims = mechanismDrawAnims;
+mechanismDrawAnims = function() { mechanismBaseDrawAnims(); };
+var mechanismBaseMovingWallCell = mechanismMovingWallCell;
+mechanismMovingWallCell = function(trap) {
+  if (trap && trap.type === "movingWall") {
+    var cfg = mechanismWallConfig(trap);
+    if (cfg.custom) {
+      var item = mechanismCustomItem(cfg.id), line = item ? mechanismLineCoords(item) : cfg.base, mid = mechanismLineMid(line), c = worldToCell(mid.x, mid.y);
+      return { x: Math.max(0, Math.min(COLS - 1, c.x)), y: Math.max(0, Math.min(ROWS - 1, c.y)) };
+    }
+  }
+  return mechanismBaseMovingWallCell(trap);
+};
+var mechanismBaseMuroDistanceCells = mechanismMuroDistanceCells;
+mechanismMuroDistanceCells = function(trap, gx, gy) {
+  var cfg = mechanismWallConfig(trap);
+  if (!cfg.custom) return mechanismBaseMuroDistanceCells(trap, gx, gy);
+  var item = mechanismCustomItem(cfg.id);
+  if (!item) return 999;
+  var ax = item.x1 / CELL, ay = item.y1 / CELL, bx = item.x2 / CELL, by = item.y2 / CELL, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  var t = l2 ? Math.max(0, Math.min(1, ((gx - ax) * dx + (gy - ay) * dy) / l2)) : 0;
+  return Math.sqrt(Math.pow(gx - (ax + dx * t), 2) + Math.pow(gy - (ay + dy * t), 2));
+};
+var mechanismBaseMuroLeverAt = mechanismMuroLeverAt;
+mechanismMuroLeverAt = function(world) {
+  var best = null, bestD = Math.max(CELL * .3, 12 / zoom);
+  mechanismEnsureState().forEach(function(trap) {
+    if (!trap || trap.type !== "movingWall" || trap.trigger !== "wall" || !trap.active || !(trap.discovered || !trap.hidden)) return;
+    var cfg = mechanismWallConfig(trap), item = cfg.custom ? mechanismCustomItem(cfg.id) : null;
+    if (!item) return;
+    var dx = item.x2 - item.x1, dy = item.y2 - item.y1, l2 = dx * dx + dy * dy;
+    var t = l2 ? Math.max(0, Math.min(1, ((world.x - item.x1) * dx + (world.y - item.y1) * dy) / l2)) : 0;
+    var d = Math.sqrt(Math.pow(world.x - (item.x1 + dx * t), 2) + Math.pow(world.y - (item.y1 + dy * t), 2));
+    if (d < bestD) { bestD = d; best = { trap: trap, edge: { dir: "custom", custom: item } }; }
+  });
+  return best || mechanismBaseMuroLeverAt(world);
+};
+var mechanismBaseHandles = mechanismHandles;
+mechanismHandles = function(trap) {
+  var list = mechanismBaseHandles(trap);
+  if (!trap || trap.type !== "movingWall") return list;
+  var cfg = mechanismWallConfig(trap);
+  if (!cfg.custom) return list;
+  var c = mechanismCustomCfg(cfg), mo = mechanismLineMid(c.base), md = mechanismLineMid(c.dest);
+  list = list.filter(function(h) { return h.key !== "wall" && h.key !== "target"; });
+  list.push({ key: "target", x: md.x, y: md.y });
+  list.push({ key: "wall", x: mo.x, y: mo.y });
+  return list;
+};
+var mechanismBaseCommitDrag = mechanismCommitDrag;
+mechanismCommitDrag = function(st, world) {
+  var trap = st.trap, cfg = trap.type === "movingWall" ? mechanismWallConfig(trap) : null;
+  if (cfg && cfg.kind === "muro" && (st.key === "wall" || st.key === "target") && (cfg.custom || mechanismCustomLineAt(world))) {
+    if (trap.wallMoved) mechanismMoveWall(trap, null, true);
+    cfg = mechanismWallConfig(trap);
+    var r = mechanismCustomDragResult(cfg, st.key, world);
+    if (!r.id || !r.base) { mechanismToast("Solte sobre um muro."); draw(); return; }
+    trap.muroId = r.id; trap.muroBase = r.base; trap.muroDX = r.dx; trap.muroDY = r.dy;
+    var mo = mechanismLineMid(r.base), md = mechanismLineMid(mechanismLineShift(r.base, r.dx * CELL, r.dy * CELL)), co = worldToCell(mo.x, mo.y), cd = worldToCell(md.x, md.y);
+    trap.wallX = co.x; trap.wallY = co.y; trap.targetX = Math.max(0, Math.min(COLS - 1, cd.x)); trap.targetY = Math.max(0, Math.min(ROWS - 1, cd.y));
+    if (trap.trigger === "wall") { var cell = mechanismMovingWallCell(trap); trap.x = cell.x; trap.y = cell.y; }
+    save(); draw();
+    return;
+  }
+  return mechanismBaseCommitDrag(st, world);
+};
+var mechanismBaseDrawEditorOverlay = mechanismDrawEditorOverlay;
+mechanismDrawEditorOverlay = function() {
+  mechanismBaseDrawEditorOverlay();
+  mechanismEnsureState().forEach(function(trap) {
+    if (!trap || trap.type !== "movingWall") return;
+    var cfg = mechanismWallConfig(trap);
+    if (!cfg.custom) return;
+    var item = mechanismCustomItem(cfg.id), dst = mechanismDragState, view = cfg;
+    if (dst && dst.trap === trap && dst.moved && dst.preview && (dst.key === "wall" || dst.key === "target")) { var r = mechanismCustomDragResult(cfg, dst.key, dst.preview); view = { base: r.base, dx: r.dx, dy: r.dy }; }
+    if (!view.base) return;
+    var c = mechanismCustomCfg(view), ok = trap.wallMoved || !!item && mechanismLineInBounds(c.dest);
+    var mo = mechanismLineMid(c.base), md = mechanismLineMid(c.dest);
+    mechanismDrawArrow(mo.x, mo.y, md.x, md.y, "#ffb74d");
+    mechanismDrawLineBar(c.base, item || trap.wallMoved ? "rgba(77,208,225,.9)" : "rgba(255,82,82,.9)", Math.max(5, 8 / zoom));
+    mechanismDrawLineBar(c.dest, ok ? "rgba(255,183,77,.9)" : "rgba(255,82,82,.95)", Math.max(5, 8 / zoom), true);
+    mechanismDrawLabel(item || trap.wallMoved ? "Muro" : "⚠ muro não existe mais", mo.x, mo.y + CELL * .2, item || trap.wallMoved ? "#4dd0e1" : "#ff8a80");
+    mechanismDrawLabel(ok ? "Destino do muro" : "⚠ fora do mapa", md.x, md.y + CELL * .2, ok ? "#ffb74d" : "#ff8a80");
+  });
+};
+var mechanismBaseHandlePick = mechanismHandlePick;
+mechanismHandlePick = function(world, cell) {
+  var pick = mechanismPick;
+  if (pick && pick.kind === "edgeFrom" && mechanismCustomLineAt(world)) {
+    mechanismEndPick();
+    pick.onDone({ world: world });
+    return;
+  }
+  return mechanismBaseHandlePick(world, cell);
+};
+var mechanismBaseDrawPickPreview = mechanismDrawPickPreview;
+mechanismDrawPickPreview = function() {
+  var pick = mechanismPick, w = mechanismPickHover;
+  if (!pick || !w) return;
+  if (pick.kind === "edgeFrom") {
+    var line = mechanismCustomLineAt(w);
+    if (line) {
+      var l = mechanismLineCoords(line), mid = mechanismLineMid(l);
+      mechanismDrawLineBar(l, "rgba(77,208,225,.35)", Math.max(11, 16 / zoom));
+      mechanismDrawLineBar(l, "#4dd0e1", Math.max(4, 6 / zoom));
+      mechanismDrawLabel("Muro inteiro — clique para escolher", mid.x, mid.y + 14 / zoom, "#b2ebf2");
+      return;
+    }
+  } else if (pick.kind === "edgeTo" && pick.cfgFn) {
+    var cfg = pick.cfgFn();
+    if (cfg.custom && cfg.base) {
+      var r = mechanismCustomDragResult(cfg, "target", w), c = mechanismCustomCfg({ base: r.base, dx: r.dx, dy: r.dy }), ok = mechanismLineInBounds(c.dest);
+      var mo = mechanismLineMid(c.base), md = mechanismLineMid(c.dest), color = ok ? "#69f0ae" : "#ff5252";
+      mechanismDrawLineBar(c.base, "rgba(77,208,225,.8)", Math.max(4, 6 / zoom));
+      mechanismDrawArrow(mo.x, mo.y, md.x, md.y, color);
+      mechanismDrawLineBar(c.dest, ok ? "rgba(105,240,174,.35)" : "rgba(255,82,82,.4)", Math.max(12, 18 / zoom));
+      mechanismDrawLineBar(c.dest, color, Math.max(4, 6 / zoom), true);
+      mechanismDrawLabel(ok ? "Destino do muro — clique para confirmar" : "⚠ Fora do mapa", md.x, md.y + 14 / zoom, color);
+      return;
+    }
+  }
+  mechanismBaseDrawPickPreview();
 };
