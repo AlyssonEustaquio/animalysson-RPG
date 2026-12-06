@@ -365,12 +365,13 @@ function mechanismDrawAnims() {
     cx.save();
     if (a.kind === "parede") {
       var px = a.pos.x * CELL, py = a.pos.y * CELL, material = structMaterialKey(a.meta && a.meta.material, "pedra");
-      cx.translate(px, py);
+      var pass = typeof structWallPass === "function" ? structWallPass() : 0;
+      cx.translate(px - pass, py - pass);
       cx.fillStyle = typeof structPattern === "function" && structPattern(material) || "#777";
-      cx.fillRect(0, 0, CELL, CELL);
-      cx.fillStyle = "rgba(255,255,255,.22)"; cx.fillRect(0, 0, CELL, Math.max(1.2, CELL * .07));
-      cx.fillStyle = "rgba(0,0,0,.35)"; cx.fillRect(0, CELL - Math.max(1.2, CELL * .07), CELL, Math.max(1.2, CELL * .07));
-      cx.strokeStyle = "rgba(10,8,6,.85)"; cx.lineWidth = Math.max(1, 1.6 / zoom); cx.strokeRect(0, 0, CELL, CELL);
+      cx.fillRect(0, 0, CELL + pass * 2, CELL + pass * 2);
+      cx.fillStyle = "rgba(255,255,255,.22)"; cx.fillRect(0, 0, CELL + pass * 2, Math.max(1.2, CELL * .07));
+      cx.fillStyle = "rgba(0,0,0,.35)"; cx.fillRect(0, CELL + pass * 2 - Math.max(1.2, CELL * .07), CELL + pass * 2, Math.max(1.2, CELL * .07));
+      cx.strokeStyle = "rgba(10,8,6,.85)"; cx.lineWidth = Math.max(1, 1.6 / zoom); cx.strokeRect(0, 0, CELL + pass * 2, CELL + pass * 2);
     } else {
       var pts = mechanismMuroPoints(a.dir, a.from.x, a.from.y, a.len, a.shift.x, a.shift.y), thick = CELL * .2, outline = Math.max(.9, 1.4 / zoom);
       var first = a.items[0], material2 = typeof structMaterialForEdge === "function" ? structMaterialForEdge(first.val, first.meta || {}) : "pedra";
@@ -1954,8 +1955,9 @@ mechanismDrawAnims = function() {
       var p = mechanismXf(g, c.gdx, c.gdy, a.tA, a.s, (t.base.x + .5) * CELL, (t.base.y + .5) * CELL), material = structMaterialKey(t.meta && t.meta.material, "pedra");
       cx.save(); cx.translate(p.x, p.y); cx.rotate(a.tA * a.s * Math.PI / 180);
       cx.fillStyle = typeof structPattern === "function" && structPattern(material) || "#777";
-      cx.fillRect(-CELL / 2, -CELL / 2, CELL, CELL);
-      cx.strokeStyle = "rgba(10,8,6,.85)"; cx.lineWidth = Math.max(1, 1.6 / zoom); cx.strokeRect(-CELL / 2, -CELL / 2, CELL, CELL);
+      var gp = typeof structWallPass === "function" ? structWallPass() : 0, half = CELL / 2 + gp;
+      cx.fillRect(-half, -half, half * 2, half * 2);
+      cx.strokeStyle = "rgba(10,8,6,.85)"; cx.lineWidth = Math.max(1, 1.6 / zoom); cx.strokeRect(-half, -half, half * 2, half * 2);
       cx.restore();
     });
   });

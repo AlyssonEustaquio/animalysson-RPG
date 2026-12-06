@@ -1011,8 +1011,14 @@ function structDrawDoorNow(a, b, val, meta, opened, key) {
     cx.restore();
   }
 }
+// Quanto a parede de tile "passa" visualmente para fora do tile: espessura da porta (0,14 do tile) menos 1 pixel.
+function structWallPass() {
+  return Math.max(0, CELL * 0.14 - 1 / zoom);
+}
 function drawTexturedCellWalls(bounds) {
   var wallsArr = state.walls, metaArr = state.wallMeta || [];
+  var pass = structWallPass();
+  function open(nx, ny) { return nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || !wallsArr[idx(nx, ny)]; }
   var last = null;
   for (var y = bounds.y0; y <= bounds.y1; y++) for (var x = bounds.x0; x <= bounds.x1; x++) {
     var i = idx(x, y);
@@ -1023,7 +1029,9 @@ function drawTexturedCellWalls(bounds) {
       cx.fillStyle = structPattern(material) || "#777";
       last = material;
     }
-    cx.fillRect(x * CELL, y * CELL, CELL + 0.5, CELL + 0.5);
+    // Passa para fora nos lados que dão para um tile sem parede.
+    var eT = open(x, y - 1) ? pass : 0, eB = open(x, y + 1) ? pass : 0, eL = open(x - 1, y) ? pass : 0, eR = open(x + 1, y) ? pass : 0;
+    cx.fillRect(x * CELL - eL, y * CELL - eT, CELL + eL + eR + 0.5, CELL + eT + eB + 0.5);
   }
   var edge = Math.max(1.2, CELL * 0.07);
   for (var yy = bounds.y0; yy <= bounds.y1; yy++) for (var xx = bounds.x0; xx <= bounds.x1; xx++) {
@@ -1038,49 +1046,50 @@ function drawTexturedCellWalls(bounds) {
       if (other === selfMaterial) return;
       cx.drawImage(structBlendStrip(other, n[2]), px, py, CELL + 0.25, CELL + 0.25);
     });
-    if (yy === 0 || !wallsArr[idx(xx, yy - 1)]) {
+    var oT = open(xx, yy - 1), oB = open(xx, yy + 1), oL = open(xx - 1, yy), oR = open(xx + 1, yy);
+    var eT2 = oT ? pass : 0, eB2 = oB ? pass : 0, eL2 = oL ? pass : 0, eR2 = oR ? pass : 0;
+    var left = px - eL2, top = py - eT2, right = px + CELL + eR2, bottom = py + CELL + eB2;
+    if (oT) {
       cx.fillStyle = "rgba(255,255,255,0.22)";
-      cx.fillRect(px, py, CELL, edge);
+      cx.fillRect(left, top, right - left, edge);
     }
-    if (xx === 0 || !wallsArr[idx(xx - 1, yy)]) {
+    if (oL) {
       cx.fillStyle = "rgba(255,255,255,0.14)";
-      cx.fillRect(px, py, edge, CELL);
+      cx.fillRect(left, top, edge, bottom - top);
     }
-    if (yy >= ROWS - 1 || !wallsArr[idx(xx, yy + 1)]) {
+    if (oB) {
       cx.fillStyle = "rgba(0,0,0,0.38)";
-      cx.fillRect(px, py + CELL - edge, CELL, edge);
+      cx.fillRect(left, bottom - edge, right - left, edge);
     }
-    if (xx >= COLS - 1 || !wallsArr[idx(xx + 1, yy)]) {
+    if (oR) {
       cx.fillStyle = "rgba(0,0,0,0.3)";
-      cx.fillRect(px + CELL - edge, py, edge, CELL);
+      cx.fillRect(right - edge, top, edge, bottom - top);
     }
-    var outline = false;
-    if (yy === 0 || !wallsArr[idx(xx, yy - 1)] || yy >= ROWS - 1 || !wallsArr[idx(xx, yy + 1)] || xx === 0 || !wallsArr[idx(xx - 1, yy)] || xx >= COLS - 1 || !wallsArr[idx(xx + 1, yy)]) outline = true;
-    if (outline) {
+    if (oT || oB || oL || oR) {
       cx.strokeStyle = "rgba(10,8,6,0.75)";
       cx.lineWidth = Math.max(0.8, 1.2 / zoom);
-      if (yy === 0 || !wallsArr[idx(xx, yy - 1)]) {
+      if (oT) {
         cx.beginPath();
-        cx.moveTo(px, py);
-        cx.lineTo(px + CELL, py);
+        cx.moveTo(left, top);
+        cx.lineTo(right, top);
         cx.stroke();
       }
-      if (yy >= ROWS - 1 || !wallsArr[idx(xx, yy + 1)]) {
+      if (oB) {
         cx.beginPath();
-        cx.moveTo(px, py + CELL);
-        cx.lineTo(px + CELL, py + CELL);
+        cx.moveTo(left, bottom);
+        cx.lineTo(right, bottom);
         cx.stroke();
       }
-      if (xx === 0 || !wallsArr[idx(xx - 1, yy)]) {
+      if (oL) {
         cx.beginPath();
-        cx.moveTo(px, py);
-        cx.lineTo(px, py + CELL);
+        cx.moveTo(left, top);
+        cx.lineTo(left, bottom);
         cx.stroke();
       }
-      if (xx >= COLS - 1 || !wallsArr[idx(xx + 1, yy)]) {
+      if (oR) {
         cx.beginPath();
-        cx.moveTo(px + CELL, py);
-        cx.lineTo(px + CELL, py + CELL);
+        cx.moveTo(right, top);
+        cx.lineTo(right, bottom);
         cx.stroke();
       }
     }
