@@ -326,7 +326,7 @@ function mechanismStartAnim(anim) {
 function mechanismAnimsStep() {
   var now = performance.now(), changed = false, finished = [];
   mechanismAnims.slice().forEach(function(a) {
-    if (a.kind === "custom") return;
+    if (a.kind === "custom" || a.kind === "group") return;
     var t = a.dur > 0 ? Math.min(1, (now - a.t0) / a.dur) : 1, e = t >= 1 ? 1 : mechanismEase(t);
     if (a.kind === "parede") {
       a.pos = { x: a.from.x + (a.to.x - a.from.x) * e, y: a.from.y + (a.to.y - a.from.y) * e };
@@ -361,7 +361,7 @@ function mechanismAnimsStep() {
 }
 function mechanismDrawAnims() {
   mechanismAnims.forEach(function(a) {
-    if (a.kind === "custom") return;
+    if (a.kind === "custom" || a.kind === "group") return;
     cx.save();
     if (a.kind === "parede") {
       var px = a.pos.x * CELL, py = a.pos.y * CELL, material = structMaterialKey(a.meta && a.meta.material, "pedra");
@@ -430,7 +430,7 @@ function mechanismInteractNearby(player, lines) {
     if (!trap || !trap.active || !(trap.discovered || !trap.hidden)) return;
     if (trap.trigger !== "interact" && trap.trigger !== "wall") return;
     var cell = mechanismTrapPosition(trap).cell;
-    var isMuro = trap.type === "movingWall" && trap.wallKind === "muro";
+    var isMuro = trap.type === "movingWall" && (trap.wallKind === "muro" || !!trap.wallGroup);
     if (isMuro && trap.trigger === "wall") { if (mechanismMuroDistanceCells(trap, player.x + .5, player.y + .5) > 1.6) return; }
     else {
       if (Math.max(Math.abs(cell.x - player.x), Math.abs(cell.y - player.y)) > 1) return;
@@ -906,6 +906,7 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
   var wallV = old && old.wallX != null ? { x: old.wallX, y: old.wallY } : { x: cell.x, y: cell.y };
   var targetV = old && old.targetX != null ? { x: old.targetX, y: old.targetY } : { x: Math.min(COLS - 1, cell.x + 4), y: cell.y };
   var kindV = old && old.wallKind === "muro" ? "muro" : "parede", durV = old && old.duration != null ? old.duration : 3, lenV = old && old.muroLen ? old.muroLen : 1, dirV = old && old.muroDir === "v" ? "v" : "h";
+  var groupV = mechanismLegacyToGroup(old);
   var typeOptions = Object.keys(MECHANISM_TYPES).map(function(key) { return '<option value="' + key + '"' + (type === key ? " selected" : "") + ">" + escFn(MECHANISM_TYPES[key].label) + "</option>"; }).join("");
   var triggers = [["step", "Ao pisar no tile"], ["interact", "Ao interagir com o tile (clique/Interagir)"], ["door", "Ao abrir uma porta"], ["wall", "Ao interagir com a própria parede (alavanca)"], ["chain", "Quando outro mecanismo disparar"]];
   var triggerOptions = triggers.map(function(t) { return '<option value="' + t[0] + '"' + (trigger === t[0] ? " selected" : "") + ">" + t[1] + "</option>"; }).join("");
@@ -929,6 +930,12 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     '<label class="mp-mechanism-field" data-f="wallKind">Tipo de parede<select name="wallKind"><option value="parede"' + (kindV === "parede" ? " selected" : "") + '>Parede (tile inteiro)</option><option value="muro"' + (kindV === "muro" ? " selected" : "") + '>Muro (linha entre tiles)</option></select></label>' +
     '<label class="mp-mechanism-field" data-f="duration">Tempo do movimento (segundos)<input name="duration" type="number" min="0" max="120" step="0.1" value="' + escFn(durV) + '"><small>0 = instantâneo</small></label>' +
     '<input type="hidden" name="muroLen" value="' + escFn(lenV) + '">' +
+    '<input type="hidden" name="wallGroup" value="' + escFn(groupV.group ? JSON.stringify(groupV.group) : "") + '">' +
+    '<input type="hidden" name="wallDX" value="' + escFn(groupV.gdx) + '">' +
+    '<input type="hidden" name="wallDY" value="' + escFn(groupV.gdy) + '">' +
+    '<div class="mp-mechanism-field full" data-f="groupFrom"><span>Paredes e muros que se movem</span><div class="mp-mech-pos"><span class="mp-mech-status" data-role="groupFromStatus"></span><button type="button" data-pick="group">📍 Selecionar no mapa</button></div></div>' +
+    '<div class="mp-mechanism-field full" data-f="groupTo"><span>Destino do conjunto</span><div class="mp-mech-pos"><span class="mp-mech-status" data-role="groupToStatus"></span><button type="button" data-pick="dest">📍 Escolher destino e ângulo</button></div></div>' +
+    '<label class="mp-mechanism-field" data-f="groupAngle">Ângulo do destino (graus)<input name="wallAngle" type="number" step="1" min="-360" max="360" value="' + escFn(Math.round(groupV.gangle)) + '"><small>Gira o conjunto em torno do centro. Paredes de tile só giram de 90 em 90°.</small></label>' +
     '<input type="hidden" name="muroId" value="' + escFn(old && old.muroId || "") + '">' +
     '<input type="hidden" name="muroBase" value="' + escFn(old && old.muroBase ? JSON.stringify(old.muroBase) : "") + '">' +
     '<input type="hidden" name="muroDX" value="' + escFn(old && old.muroDX || 0) + '">' +
@@ -957,11 +964,20 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     show("poisonDamage", mechanismHasField(t, "poisonDamage"));
     show("radius", mechanismHasField(t, "radius"));
     show("poisoned", mechanismHasField(t, "poisoned"));
-    var isMW = t === "movingWall", isMuroKind = isMW && form.elements.wallKind.value === "muro";
-    show("target", mechanismHasField(t, "target") && !isMuroKind);
-    show("wall", isMW && !isMuroKind);
-    show("wallKind", isMW);
+    var isMW = t === "movingWall", isMuroKind = false;
+    show("target", mechanismHasField(t, "target") && !isMW);
+    show("wall", false);
+    show("wallKind", false);
     show("duration", isMW);
+    show("groupFrom", isMW);
+    show("groupTo", isMW);
+    show("groupAngle", isMW);
+    if (isMW) {
+      var gcfg = formCfg(), nL = gcfg.group ? gcfg.group.lines.length : 0, nC = gcfg.group ? gcfg.group.cells.length : 0;
+      layer.querySelector('[data-role="groupFromStatus"]').textContent = gcfg.group ? "✔ " + nL + " muro(s) e " + nC + " parede(s) selecionados" : "⚠ Nada selecionado. Use o botão e marque muros/paredes no mapa.";
+      var gs = !gcfg.group ? "—" : !gcfg.gdx && !gcfg.gdy && !gcfg.gangle ? "⚠ Escolha o destino no mapa." : (function() { var ck = mechanismGroupValidate(gcfg.group, gcfg.gdx, gcfg.gdy, gcfg.gangle); return ck.error ? "⚠ " + ck.error : "✔ Desloca " + gcfg.gdx + " coluna(s) e " + gcfg.gdy + " linha(s) e gira " + Math.round(gcfg.gangle) + "°"; })();
+      layer.querySelector('[data-role="groupToStatus"]').textContent = gs;
+    }
     show("muroFrom", isMuroKind);
     show("muroTo", isMuroKind);
     if (isMuroKind && formCfg().custom) {
@@ -997,6 +1013,7 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
   form.elements.hidden.addEventListener("change", function() { hiddenTouched = true; });
   form.elements.damage.addEventListener("input", function() { damageTouched = true; });
   typeSelect.addEventListener("change", function() {
+    if (!old && form.elements.name.value === MECHANISM_TYPES[previousType].label) form.elements.name.value = MECHANISM_TYPES[typeSelect.value].label;
     if (!damageTouched || form.elements.damage.value === mechanismDefaultDamage(previousType)) form.elements.damage.value = mechanismDefaultDamage(typeSelect.value);
     if (!old && (typeSelect.value === "trappedDoor" || typeSelect.value === "electricDoor") && triggerSelect.value === "step") triggerSelect.value = "door";
     previousType = typeSelect.value;
@@ -1012,7 +1029,9 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
       origin: { x: (Number(form.elements.wallX.value) || 1) - 1, y: (Number(form.elements.wallY.value) || 1) - 1 },
       dest: { x: (Number(form.elements.targetX.value) || 1) - 1, y: (Number(form.elements.targetY.value) || 1) - 1 },
       custom: !!(id && base), id: id, base: base,
-      dx: Math.round(Number(form.elements.muroDX.value) || 0), dy: Math.round(Number(form.elements.muroDY.value) || 0)
+      dx: Math.round(Number(form.elements.muroDX.value) || 0), dy: Math.round(Number(form.elements.muroDY.value) || 0),
+      group: (function() { try { var gg = form.elements.wallGroup.value ? JSON.parse(form.elements.wallGroup.value) : null; return gg && mechanismGroupCount(gg) ? gg : null; } catch (err) { return null; } })(),
+      gdx: Math.round(Number(form.elements.wallDX.value) || 0), gdy: Math.round(Number(form.elements.wallDY.value) || 0), gangle: Number(form.elements.wallAngle.value) || 0
     };
   }
   function writeCustom(r) {
@@ -1039,12 +1058,23 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     }
     refresh();
   });
+  form.elements.wallAngle.addEventListener("input", refresh);
   triggerSelect.addEventListener("change", refresh);
   refresh();
   layer.addEventListener("click", function(event) {
     var pickButton = event.target.closest("[data-pick]");
     if (pickButton) {
       var kind = pickButton.getAttribute("data-pick"), field = pickButton.getAttribute("data-for");
+      if (kind === "group" || kind === "dest") {
+        var cfgNow = formCfg();
+        if (kind === "dest" && !cfgNow.group) { mechanismToast("Selecione primeiro as paredes e muros que vão se mover."); return; }
+        mechanismStartGroupPick(kind, layer, cfgNow, function(res) {
+          if (kind === "group") form.elements.wallGroup.value = JSON.stringify(res);
+          else { form.elements.wallDX.value = res.gdx; form.elements.wallDY.value = res.gdy; form.elements.wallAngle.value = Math.round(res.gangle); }
+          refresh();
+        });
+        return;
+      }
       mechanismStartPick(kind, layer, function(result) {
         if (kind === "door") { edgeKey = mechanismEdgeKey(result); var mid = mechanismEdgeMidpoint(result), c = mechanismClampCell(worldToCell(mid.x, mid.y)); form.elements.anchorX.value = c.x + 1; form.elements.anchorY.value = c.y + 1; }
         else if (kind === "trap") { form.elements.chainFrom.value = result.id; }
@@ -1085,6 +1115,18 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     var anchor = cellOf("anchor"), wall = cellOf("wall"), target = cellOf("target");
     var wallKindSel = String(data.get("wallKind") || "parede") === "muro" ? "muro" : "parede", muroRes = null;
     var customCfg = formCfg();
+    var groupCfg = selectedType === "movingWall" ? customCfg : null, groupMode = false;
+    if (selectedType === "movingWall") {
+      if (!groupCfg.group) { appAlertMessage("mechanism-need-group", "Selecione as paredes e muros que vão se mover (botão “Selecionar no mapa”)."); return; }
+      if (!groupCfg.gdx && !groupCfg.gdy && !groupCfg.gangle) { appAlertMessage("mechanism-need-dest", "Escolha o destino (e o ângulo) do conjunto no mapa."); return; }
+      var gcheck = mechanismGroupValidate(groupCfg.group, groupCfg.gdx, groupCfg.gdy, groupCfg.gangle);
+      if (gcheck.error && !(old && old.wallMoved)) { appAlertMessage("mechanism-bad-group", gcheck.error); return; }
+      if (old && old.wallMoved) mechanismMoveWall(old, null, true);
+      groupMode = true; wallKindSel = "group";
+      var gp = groupCfg.group.pivot;
+      wall = mechanismClampCell({ x: Math.floor(gp.x / CELL), y: Math.floor(gp.y / CELL) });
+      target = mechanismClampCell({ x: Math.floor((gp.x + groupCfg.gdx * CELL) / CELL), y: Math.floor((gp.y + groupCfg.gdy * CELL) / CELL) });
+    }
     if (selectedType === "movingWall" && wallKindSel === "muro" && customCfg.custom) {
       var cItem = mechanismCustomItem(customCfg.id), cView = mechanismCustomCfg(customCfg);
       if (!cItem && !(old && old.wallMoved)) { appAlertMessage("mechanism-need-muro", "Esse muro não existe mais. Escolha outro no botão “Escolher muro no mapa”."); return; }
@@ -1115,6 +1157,10 @@ function mechanismOpenEditor(cell, existing, attachedEdge) {
     record.muroBase = useCustom ? customCfg.base : null;
     record.muroDX = useCustom ? customCfg.dx : 0;
     record.muroDY = useCustom ? customCfg.dy : 0;
+    record.wallGroup = groupMode ? groupCfg.group : null;
+    record.wallDX = groupMode ? groupCfg.gdx : 0;
+    record.wallDY = groupMode ? groupCfg.gdy : 0;
+    record.wallAngle = groupMode ? groupCfg.gangle : 0;
     record.muroDir = muroRes ? muroRes.dir : "h";
     record.muroLen = muroRes ? muroRes.len : Math.max(1, Math.min(Math.max(COLS, ROWS), Math.round(Number(data.get("muroLen")) || 1)));
     var durationValue = Number(data.get("duration"));
@@ -1198,7 +1244,7 @@ function mechanismDrawEditorOverlay() {
     var spec = mechanismSpec(trap.type), type = MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit;
     var handles = mechanismHandles(trap), pos = {};
     handles.forEach(function(h) { pos[h.key] = mechanismHandlePos(trap, h); });
-    var cfgM = trap.type === "movingWall" ? mechanismWallConfig(trap) : null, isCustomMuro = !!cfgM && cfgM.kind === "muro" && !!cfgM.custom, isMuro = !!cfgM && cfgM.kind === "muro" && !cfgM.custom, muroView = null;
+    var cfgM = trap.type === "movingWall" ? mechanismWallConfig(trap) : null, isCustomMuro = !!cfgM && (cfgM.kind === "muro" && !!cfgM.custom || !!cfgM.group), isMuro = !!cfgM && cfgM.kind === "muro" && !cfgM.custom, muroView = null;
     if (isMuro) {
       var dst = mechanismDragState;
       muroView = dst && dst.trap === trap && dst.moved && dst.preview && (dst.key === "wall" || dst.key === "target") ? mechanismMuroDragResult(cfgM, dst.key, dst.preview) : mechanismMuroClamp(cfgM);
@@ -1344,6 +1390,11 @@ onPointerDown = function(event) {
     // 1) Escolhendo uma posição pelo mapa a partir do diálogo
     if (mechanismPick && event.button === 0 && !space && !(appMode === "editor" && tool === "pan")) {
       event.preventDefault();
+      if (mechanismPick.kind === "group") {
+        mechanismPick.drag = { x0: worldM.x, y0: worldM.y, x1: worldM.x, y1: worldM.y, moved: false };
+        if (cv.setPointerCapture) cv.setPointerCapture(event.pointerId);
+        return;
+      }
       mechanismHandlePick(worldM, cellM);
       return;
     }
@@ -1422,6 +1473,10 @@ onPointerMove = function(e) {
   if (mechanismPick && cv && !isHexMap() && !drag) {
     var rectP = cv.getBoundingClientRect();
     mechanismPickHover = screenToWorld(e.clientX - rectP.left, e.clientY - rectP.top);
+    if (mechanismPick.drag) {
+      mechanismPick.drag.x1 = mechanismPickHover.x; mechanismPick.drag.y1 = mechanismPickHover.y;
+      if ((Math.abs(mechanismPick.drag.x1 - mechanismPick.drag.x0) + Math.abs(mechanismPick.drag.y1 - mechanismPick.drag.y0)) * zoom > 6) mechanismPick.drag.moved = true;
+    }
     draw();
     return;
   }
@@ -1436,6 +1491,15 @@ onPointerMove = function(e) {
 };
 var mechanismBasePointerUp = onPointerUp;
 onPointerUp = function() {
+  if (mechanismPick && mechanismPick.kind === "group" && mechanismPick.drag) {
+    var dg = mechanismPick.drag;
+    mechanismPick.drag = null;
+    if (dg.moved) mechanismGroupSelectRect(mechanismPick, dg);
+    else mechanismGroupToggleAt(mechanismPick, { x: dg.x0, y: dg.y0 });
+    mechanismUpdatePickBanner();
+    draw();
+    return;
+  }
   var st = mechanismDragState;
   if (st) {
     mechanismDragState = null;
@@ -1694,3 +1758,473 @@ mechanismDrawPickPreview = function() {
   }
   mechanismBaseDrawPickPreview();
 };
+
+/* ===== Grupo de paredes e muros: vários elementos que se movem juntos, com deslocamento e ROTAÇÃO ===== */
+function mechanismGroupCount(g) { return g ? (g.lines ? g.lines.length : 0) + (g.cells ? g.cells.length : 0) : 0; }
+function mechanismGroupMake(lines, cells) {
+  var xs = [], ys = [];
+  lines.forEach(function(l) { xs.push(l.x1, l.x2); ys.push(l.y1, l.y2); });
+  cells.forEach(function(c) { xs.push(c.x * CELL, (c.x + 1) * CELL); ys.push(c.y * CELL, (c.y + 1) * CELL); });
+  var h = CELL / 2, mx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, my = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
+  return { lines: lines.map(function(l) { return { id: l.id, x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 }; }), cells: cells.map(function(c) { return { x: c.x, y: c.y }; }), pivot: { x: Math.round(mx / h) * h, y: Math.round(my / h) * h } };
+}
+function mechanismGroupExtent(g) {
+  var m = CELL;
+  g.lines.forEach(function(l) { m = Math.max(m, Math.hypot(l.x1 - g.pivot.x, l.y1 - g.pivot.y), Math.hypot(l.x2 - g.pivot.x, l.y2 - g.pivot.y)); });
+  g.cells.forEach(function(c) { m = Math.max(m, Math.hypot((c.x + .5) * CELL - g.pivot.x, (c.y + .5) * CELL - g.pivot.y)); });
+  return m;
+}
+function mechanismTileAngle(angle) { return Math.round((Number(angle) || 0) / 90) * 90; }
+// Ponto transformado no parâmetro s (0 = posição original, 1 = destino): gira em torno do pivô e desloca.
+function mechanismXf(g, gdx, gdy, angle, s, x, y) {
+  var a = angle * s * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), px = g.pivot.x, py = g.pivot.y;
+  return { x: px + (x - px) * c - (y - py) * sn + gdx * CELL * s, y: py + (x - px) * sn + (y - py) * c + gdy * CELL * s };
+}
+function mechanismXfCell(g, gdx, gdy, tileAngle, s, cell) {
+  var p = mechanismXf(g, gdx, gdy, tileAngle, s, (cell.x + .5) * CELL, (cell.y + .5) * CELL);
+  return { x: Math.floor(p.x / CELL + 1e-6), y: Math.floor(p.y / CELL + 1e-6) };
+}
+function mechanismGroupConfigFrom(trap) {
+  return { group: trap.wallGroup && mechanismGroupCount(trap.wallGroup) ? trap.wallGroup : null, gdx: Math.round(Number(trap.wallDX) || 0), gdy: Math.round(Number(trap.wallDY) || 0), gangle: Number(trap.wallAngle) || 0 };
+}
+function mechanismLegacyToGroup(old) {
+  if (!old) return { group: null, gdx: 0, gdy: 0, gangle: 0 };
+  if (old.wallGroup) return mechanismGroupConfigFrom(old);
+  if (old.type !== "movingWall") return { group: null, gdx: 0, gdy: 0, gangle: 0 };
+  if (old.wallKind === "muro" && old.muroId && old.muroBase) return { group: mechanismGroupMake([{ id: old.muroId, x1: old.muroBase.x1, y1: old.muroBase.y1, x2: old.muroBase.x2, y2: old.muroBase.y2 }], []), gdx: Math.round(Number(old.muroDX) || 0), gdy: Math.round(Number(old.muroDY) || 0), gangle: 0 };
+  if (old.wallKind !== "muro" && old.wallX != null) return { group: mechanismGroupMake([], [{ x: Number(old.wallX), y: Number(old.wallY) }]), gdx: Math.round((Number(old.targetX) || 0) - Number(old.wallX)), gdy: Math.round((Number(old.targetY) || 0) - Number(old.wallY)), gangle: 0 };
+  return { group: null, gdx: 0, gdy: 0, gangle: 0 };
+}
+// Validação do destino (limites do mapa e sobreposição com outras paredes)
+function mechanismGroupValidate(g, gdx, gdy, angle, startS) {
+  if (!g || !mechanismGroupCount(g)) return { error: "Nada selecionado." };
+  var W = COLS * CELL, H = ROWS * CELL, tAngle = mechanismTileAngle(angle), own = {};
+  g.cells.forEach(function(c) { own[c.x + "," + c.y] = true; });
+  var s = startS === 0 ? 1 : 1;
+  for (var i = 0; i < g.lines.length; i++) {
+    var l = g.lines[i], a = mechanismXf(g, gdx, gdy, angle, s, l.x1, l.y1), b = mechanismXf(g, gdx, gdy, angle, s, l.x2, l.y2);
+    if ([a, b].some(function(p) { return p.x < -.5 || p.y < -.5 || p.x > W + .5 || p.y > H + .5; })) return { error: "O destino deixaria um muro fora do mapa." };
+  }
+  for (var j = 0; j < g.cells.length; j++) {
+    var cell = mechanismXfCell(g, gdx, gdy, tAngle, 1, g.cells[j]);
+    if (cell.x < 0 || cell.y < 0 || cell.x >= COLS || cell.y >= ROWS) return { error: "O destino deixaria uma parede fora do mapa." };
+    if (state.walls[idx(cell.x, cell.y)] && !own[cell.x + "," + cell.y]) return { error: "O destino se sobrepõe a outra parede." };
+  }
+  return { error: null };
+}
+function mechanismGroupDestFromPointer(cfg, world) {
+  return { gdx: Math.round((world.x - cfg.group.pivot.x) / CELL), gdy: Math.round((world.y - cfg.group.pivot.y) / CELL) };
+}
+function mechanismGroupAngleFromPointer(cfg, world) {
+  var cxp = cfg.group.pivot.x + cfg.gdx * CELL, cyp = cfg.group.pivot.y + cfg.gdy * CELL;
+  var deg = Math.atan2(world.x - cxp, -(world.y - cyp)) * 180 / Math.PI;
+  deg = Math.round(deg / 5) * 5;
+  return deg > 180 ? deg - 360 : deg <= -180 ? deg + 360 : deg;
+}
+function mechanismGroupDraw(g, gdx, gdy, angle, s, color, dashed, width) {
+  var tAngle = mechanismTileAngle(angle), w = width || Math.max(4, 6 / zoom);
+  g.lines.forEach(function(l) {
+    var a = mechanismXf(g, gdx, gdy, angle, s, l.x1, l.y1), b = mechanismXf(g, gdx, gdy, angle, s, l.x2, l.y2);
+    mechanismDrawLineBar({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }, color, w, dashed);
+  });
+  g.cells.forEach(function(c) {
+    var p = mechanismXf(g, gdx, gdy, tAngle, s, (c.x + .5) * CELL, (c.y + .5) * CELL);
+    cx.save(); cx.translate(p.x, p.y); cx.rotate(tAngle * s * Math.PI / 180);
+    cx.lineWidth = Math.max(2, 3 / zoom); cx.strokeStyle = color; cx.fillStyle = color.replace(/[\d.]+\)$/, ".18)");
+    if (dashed) cx.setLineDash([8 / zoom, 5 / zoom]);
+    cx.fillRect(-CELL / 2 + 2, -CELL / 2 + 2, CELL - 4, CELL - 4); cx.strokeRect(-CELL / 2 + 2, -CELL / 2 + 2, CELL - 4, CELL - 4);
+    cx.restore();
+  });
+}
+function mechanismGroupCellsAt(cfg, s) {
+  var seen = {}, list = [], tA = mechanismTileAngle(cfg.gangle);
+  cfg.group.cells.forEach(function(c) {
+    var cell = mechanismXfCell(cfg.group, cfg.gdx, cfg.gdy, tA, s, c), k = cell.x + "," + cell.y;
+    if (!seen[k]) { seen[k] = true; list.push(cell); }
+  });
+  return list;
+}
+
+// ---- Movimento do grupo
+function mechanismMoveGroup(trap, cfg, instant) {
+  var g = cfg.group, fromS = trap.wallMoved ? 1 : 0, toS = 1 - fromS, tA = mechanismTileAngle(cfg.gangle);
+  if (!cfg.gdx && !cfg.gdy && !cfg.gangle) return "Nada se move: o destino é igual à posição original.";
+  if (!Array.isArray(state.walls) || state.walls.length !== COLS * ROWS) state.walls = makeGrid(0);
+  if (!Array.isArray(state.wallMeta) || state.wallMeta.length !== COLS * ROWS) state.wallMeta = makeArr(COLS * ROWS, null);
+  var lines = g.lines.map(function(l) { return { base: l, item: mechanismCustomItem(l.id) }; }).filter(function(x) { return x.item; });
+  var tiles = g.cells.map(function(c) { return { base: c, cell: mechanismXfCell(g, cfg.gdx, cfg.gdy, tA, fromS, c) }; }).filter(function(t) { return state.walls[idx(t.cell.x, t.cell.y)]; });
+  if (!lines.length && !tiles.length) return "O mecanismo range, mas o que deveria se mover não está mais lá.";
+  var W = COLS * CELL, H = ROWS * CELL;
+  var outOfMap = lines.some(function(L) {
+    return [[L.base.x1, L.base.y1], [L.base.x2, L.base.y2]].some(function(pt) { var p = mechanismXf(g, cfg.gdx, cfg.gdy, cfg.gangle, toS, pt[0], pt[1]); return p.x < -.5 || p.y < -.5 || p.x > W + .5 || p.y > H + .5; });
+  });
+  if (outOfMap) return "O mecanismo range, mas o muro não tem como sair do mapa.";
+  var own = {};
+  tiles.forEach(function(t) { own[t.cell.x + "," + t.cell.y] = true; });
+  var travel = Math.abs(cfg.gdx) + Math.abs(cfg.gdy) + Math.abs(cfg.gangle) / 45 + 2, samples = Math.max(8, Math.ceil(travel * 3)), blocked = false;
+  for (var k = 1; k <= samples && !blocked; k++) {
+    var sv = fromS + (toS - fromS) * k / samples;
+    tiles.forEach(function(t) {
+      var c = mechanismXfCell(g, cfg.gdx, cfg.gdy, tA, sv, t.base);
+      if (c.x < 0 || c.y < 0 || c.x >= COLS || c.y >= ROWS || state.walls[idx(c.x, c.y)] && !own[c.x + "," + c.y]) blocked = true;
+    });
+  }
+  if (blocked) return "O mecanismo range, mas o caminho está bloqueado por outra parede.";
+  tiles.forEach(function(t) { t.meta = state.wallMeta[idx(t.cell.x, t.cell.y)] || { kind: "trapWall", material: "pedra", ac: 17, hp: 27, maxHp: 27, threshold: 10, trapCreated: true }; });
+  var anim = { trap: trap, kind: "group", cfg: cfg, lines: lines, tiles: tiles, fromS: fromS, toS: toS, tA: tA, dur: cfg.duration * 1000, lastVis: 0, cellKeys: {}, s: fromS };
+  if (instant || cfg.duration <= 0) {
+    mechanismGroupApply(anim, toS);
+    trap.wallMoved = !trap.wallMoved;
+    mechanismInvalidateVision();
+    return "";
+  }
+  tiles.forEach(function(t) { anim.cellKeys[t.cell.x + "," + t.cell.y] = true; });
+  mechanismStartAnim(anim);
+  return "";
+}
+function mechanismGroupApply(a, s) {
+  var g = a.cfg.group, c = a.cfg;
+  a.s = s;
+  a.lines.forEach(function(L) {
+    var p1 = mechanismXf(g, c.gdx, c.gdy, c.gangle, s, L.base.x1, L.base.y1), p2 = mechanismXf(g, c.gdx, c.gdy, c.gangle, s, L.base.x2, L.base.y2);
+    L.item.x1 = p1.x; L.item.y1 = p1.y; L.item.x2 = p2.x; L.item.y2 = p2.y;
+  });
+  var next = a.tiles.map(function(t) { return mechanismXfCell(g, c.gdx, c.gdy, a.tA, s, t.base); });
+  var changed = next.some(function(n, i) { return n.x !== a.tiles[i].cell.x || n.y !== a.tiles[i].cell.y; });
+  if (changed) {
+    a.tiles.forEach(function(t) { var i = idx(t.cell.x, t.cell.y); state.walls[i] = 0; state.wallMeta[i] = null; });
+    a.cellKeys = {};
+    a.tiles.forEach(function(t, i) {
+      t.cell = next[i];
+      var j = idx(t.cell.x, t.cell.y);
+      state.walls[j] = 1; state.wallMeta[j] = t.meta;
+      a.cellKeys[t.cell.x + "," + t.cell.y] = true;
+    });
+    a.tiles.forEach(function(t) { mechanismPushTokensFrom(t.cell); });
+  }
+  return changed;
+}
+function mechanismGroupOutline(trap) {
+  // Posição atual do grupo para alavanca/marcador: usa o estado (original ou destino)
+  var cfg = mechanismWallConfig(trap);
+  return { cfg: cfg, s: trap.wallMoved ? 1 : 0 };
+}
+
+var mechanismGroupBaseWallConfig = mechanismWallConfig;
+mechanismWallConfig = function(trap) {
+  var cfg = mechanismGroupBaseWallConfig(trap), gc = mechanismGroupConfigFrom(trap);
+  cfg.group = gc.group; cfg.gdx = gc.gdx; cfg.gdy = gc.gdy; cfg.gangle = gc.gangle;
+  if (cfg.group) { cfg.kind = "group"; cfg.custom = false; }
+  return cfg;
+};
+var mechanismGroupBaseMoveWall = mechanismMoveWall;
+mechanismMoveWall = function(trap, token, instant) {
+  if (trap && trap.type === "movingWall" && trap.wallGroup && !(trap.wallMoving && mechanismAnims.some(function(a) { return a.trap === trap; }))) {
+    var cfg = mechanismWallConfig(trap);
+    if (cfg.group) { trap.wallMoving = false; return mechanismMoveGroup(trap, cfg, instant); }
+  }
+  return mechanismGroupBaseMoveWall(trap, token, instant);
+};
+var mechanismGroupBaseAnimsStep = mechanismAnimsStep;
+mechanismAnimsStep = function() {
+  var now = performance.now();
+  mechanismAnims.slice().forEach(function(a) {
+    if (a.kind !== "group") return;
+    var t = a.dur > 0 ? Math.min(1, (now - a.t0) / a.dur) : 1, e = t >= 1 ? 1 : mechanismEase(t);
+    var s = a.fromS + (a.toS - a.fromS) * e;
+    var changed = mechanismGroupApply(a, s);
+    if (changed || a.lines.length && now - a.lastVis > 90) { a.lastVis = now; mechanismInvalidateVision(); }
+    if (t >= 1) {
+      mechanismAnims.splice(mechanismAnims.indexOf(a), 1);
+      a.trap.wallMoved = !a.trap.wallMoved;
+      a.trap.wallMoving = false;
+      mechanismInvalidateVision();
+      save();
+    }
+  });
+  mechanismGroupBaseAnimsStep();
+};
+var mechanismGroupBaseDrawAnims = mechanismDrawAnims;
+mechanismDrawAnims = function() {
+  mechanismGroupBaseDrawAnims();
+  mechanismAnims.forEach(function(a) {
+    if (a.kind !== "group") return;
+    var g = a.cfg.group, c = a.cfg;
+    a.tiles.forEach(function(t) {
+      var p = mechanismXf(g, c.gdx, c.gdy, a.tA, a.s, (t.base.x + .5) * CELL, (t.base.y + .5) * CELL), material = structMaterialKey(t.meta && t.meta.material, "pedra");
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(a.tA * a.s * Math.PI / 180);
+      cx.fillStyle = typeof structPattern === "function" && structPattern(material) || "#777";
+      cx.fillRect(-CELL / 2, -CELL / 2, CELL, CELL);
+      cx.strokeStyle = "rgba(10,8,6,.85)"; cx.lineWidth = Math.max(1, 1.6 / zoom); cx.strokeRect(-CELL / 2, -CELL / 2, CELL, CELL);
+      cx.restore();
+    });
+  });
+};
+var mechanismGroupBaseHiddenCell = mechanismHiddenCell;
+mechanismHiddenCell = function(x, y) {
+  if (!mechanismAnims.length) return false;
+  for (var i = 0; i < mechanismAnims.length; i++) { var a = mechanismAnims[i]; if (a.kind === "group" && a.cellKeys[x + "," + y]) return true; }
+  return mechanismGroupBaseHiddenCell(x, y);
+};
+var mechanismGroupBaseMovingWallCell = mechanismMovingWallCell;
+mechanismMovingWallCell = function(trap) {
+  if (trap && trap.type === "movingWall" && trap.wallGroup) {
+    var cfg = mechanismWallConfig(trap);
+    if (cfg.group) {
+      var g = cfg.group, p = mechanismXf(g, cfg.gdx, cfg.gdy, cfg.gangle, trap.wallMoved ? 1 : 0, g.pivot.x, g.pivot.y);
+      return { x: Math.max(0, Math.min(COLS - 1, Math.floor(p.x / CELL))), y: Math.max(0, Math.min(ROWS - 1, Math.floor(p.y / CELL))) };
+    }
+  }
+  return mechanismGroupBaseMovingWallCell(trap);
+};
+// Clique numa parede (tile) do grupo conta como clique na alavanca
+var mechanismGroupBaseFindAt = mechanismFindAt;
+mechanismFindAt = function(x, y) {
+  var found = mechanismGroupBaseFindAt(x, y);
+  if (found) return found;
+  var traps = mechanismEnsureState();
+  for (var i = 0; i < traps.length; i++) {
+    var t = traps[i];
+    if (!t || t.type !== "movingWall" || !t.wallGroup || t.trigger !== "wall") continue;
+    var cfg = mechanismWallConfig(t);
+    if (cfg.group && mechanismGroupCellsAt(cfg, t.wallMoved ? 1 : 0).some(function(c) { return c.x === Number(x) && c.y === Number(y); })) return t;
+  }
+  return null;
+};
+var mechanismGroupBaseDistance = mechanismMuroDistanceCells;
+mechanismMuroDistanceCells = function(trap, gx, gy) {
+  var cfg = mechanismWallConfig(trap);
+  if (!cfg.group) return mechanismGroupBaseDistance(trap, gx, gy);
+  var best = 999, g = cfg.group, s = trap.wallMoved ? 1 : 0;
+  g.lines.forEach(function(l) {
+    var item = mechanismCustomItem(l.id);
+    if (!item) return;
+    var ax = item.x1 / CELL, ay = item.y1 / CELL, bx = item.x2 / CELL, by = item.y2 / CELL, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    var t = l2 ? Math.max(0, Math.min(1, ((gx - ax) * dx + (gy - ay) * dy) / l2)) : 0;
+    best = Math.min(best, Math.hypot(gx - (ax + dx * t), gy - (ay + dy * t)));
+  });
+  mechanismGroupCellsAt(cfg, s).forEach(function(c) { best = Math.min(best, Math.max(0, Math.hypot(gx - (c.x + .5), gy - (c.y + .5)) - .5)); });
+  return best;
+};
+var mechanismGroupBaseLeverAt = mechanismMuroLeverAt;
+mechanismMuroLeverAt = function(world) {
+  var best = null, bestD = Math.max(CELL * .3, 12 / zoom);
+  mechanismEnsureState().forEach(function(trap) {
+    if (!trap || trap.type !== "movingWall" || !trap.wallGroup || trap.trigger !== "wall" || !trap.active || !(trap.discovered || !trap.hidden)) return;
+    var cfg = mechanismWallConfig(trap);
+    if (!cfg.group) return;
+    cfg.group.lines.forEach(function(l) {
+      var item = mechanismCustomItem(l.id);
+      if (!item) return;
+      var dx = item.x2 - item.x1, dy = item.y2 - item.y1, l2 = dx * dx + dy * dy;
+      var t = l2 ? Math.max(0, Math.min(1, ((world.x - item.x1) * dx + (world.y - item.y1) * dy) / l2)) : 0;
+      var d = Math.hypot(world.x - (item.x1 + dx * t), world.y - (item.y1 + dy * t));
+      if (d < bestD) { bestD = d; best = { trap: trap, edge: { dir: "custom", custom: item } }; }
+    });
+  });
+  return best || mechanismGroupBaseLeverAt(world);
+};
+
+// ---- Marcadores arrastáveis do grupo: destino (deslocar) e giro (girar)
+function mechanismGroupHandlePositions(cfg) {
+  var g = cfg.group, dest = { x: g.pivot.x + cfg.gdx * CELL, y: g.pivot.y + cfg.gdy * CELL };
+  var R = mechanismGroupExtent(g) + CELL * .8, a = cfg.gangle * Math.PI / 180;
+  return { origin: { x: g.pivot.x, y: g.pivot.y }, dest: dest, rot: { x: dest.x + R * Math.sin(a), y: dest.y - R * Math.cos(a) } };
+}
+var mechanismGroupBaseHandles = mechanismHandles;
+mechanismHandles = function(trap) {
+  var list = mechanismGroupBaseHandles(trap);
+  if (!trap || trap.type !== "movingWall" || !trap.wallGroup) return list;
+  var cfg = mechanismWallConfig(trap);
+  if (!cfg.group) return list;
+  var hp = mechanismGroupHandlePositions(cfg);
+  list = list.filter(function(h) { return h.key !== "wall" && h.key !== "target"; });
+  list.push({ key: "rot", x: hp.rot.x, y: hp.rot.y });
+  list.push({ key: "target", x: hp.dest.x, y: hp.dest.y });
+  list.push({ key: "wall", x: hp.origin.x, y: hp.origin.y });
+  return list;
+};
+function mechanismGroupDragCfg(trap, key, world) {
+  var cfg = mechanismWallConfig(trap), view = { group: cfg.group, gdx: cfg.gdx, gdy: cfg.gdy, gangle: cfg.gangle };
+  if (key === "target") { var d = mechanismGroupDestFromPointer(cfg, world); view.gdx = d.gdx; view.gdy = d.gdy; }
+  else if (key === "rot") view.gangle = mechanismGroupAngleFromPointer(cfg, world);
+  return view;
+}
+var mechanismGroupBaseCommit = mechanismCommitDrag;
+mechanismCommitDrag = function(st, world) {
+  var trap = st.trap;
+  if (trap.type === "movingWall" && trap.wallGroup && (st.key === "target" || st.key === "rot" || st.key === "wall")) {
+    if (st.key === "wall") { mechanismToast("Para trocar o que se move, abra a edição e use “Selecionar paredes e muros”."); draw(); return; }
+    if (trap.wallMoved) mechanismMoveWall(trap, null, true);
+    var view = mechanismGroupDragCfg(trap, st.key, world), check = mechanismGroupValidate(view.group, view.gdx, view.gdy, view.gangle);
+    if (check.error) { mechanismToast(check.error); draw(); return; }
+    trap.wallDX = view.gdx; trap.wallDY = view.gdy; trap.wallAngle = view.gangle;
+    save(); draw();
+    return;
+  }
+  return mechanismGroupBaseCommit(st, world);
+};
+var mechanismGroupBaseOverlay = mechanismDrawEditorOverlay;
+mechanismDrawEditorOverlay = function() {
+  mechanismGroupBaseOverlay();
+  mechanismEnsureState().forEach(function(trap) {
+    if (!trap || trap.type !== "movingWall" || !trap.wallGroup) return;
+    var cfg = mechanismWallConfig(trap);
+    if (!cfg.group) return;
+    var dst = mechanismDragState, view = cfg;
+    if (dst && dst.trap === trap && dst.moved && dst.preview && (dst.key === "target" || dst.key === "rot")) view = mechanismGroupDragCfg(trap, dst.key, dst.preview);
+    var g = cfg.group, check = mechanismGroupValidate(g, view.gdx, view.gdy, view.gangle), ok = !check.error || trap.wallMoved;
+    mechanismGroupDraw(g, 0, 0, 0, 0, "rgba(77,208,225,.95)", false);
+    mechanismGroupDraw(g, view.gdx, view.gdy, view.gangle, 1, ok ? "rgba(255,183,77,.95)" : "rgba(255,82,82,.95)", true);
+    var d = { x: g.pivot.x + view.gdx * CELL, y: g.pivot.y + view.gdy * CELL }, R = mechanismGroupExtent(g) + CELL * .8, a = view.gangle * Math.PI / 180;
+    var rot = { x: d.x + R * Math.sin(a), y: d.y - R * Math.cos(a) };
+    mechanismDrawArrow(g.pivot.x, g.pivot.y, d.x, d.y, ok ? "#ffb74d" : "#ff5252");
+    cx.save();
+    cx.strokeStyle = "rgba(255,255,255,.55)"; cx.lineWidth = Math.max(1.5, 2 / zoom); cx.setLineDash([4 / zoom, 4 / zoom]);
+    cx.beginPath(); cx.moveTo(d.x, d.y); cx.lineTo(rot.x, rot.y); cx.stroke(); cx.setLineDash([]);
+    cx.fillStyle = "#ffb74d"; cx.strokeStyle = "#fff"; cx.lineWidth = Math.max(1.5, 2 / zoom);
+    cx.beginPath(); cx.arc(d.x, d.y, Math.max(6, 8 / zoom), 0, Math.PI * 2); cx.fill(); cx.stroke();
+    cx.fillStyle = "#4dd0e1"; cx.beginPath(); cx.arc(rot.x, rot.y, Math.max(8, 11 / zoom), 0, Math.PI * 2); cx.fill(); cx.stroke();
+    cx.restore();
+    mechanismDrawLabel("↻ " + Math.round(view.gangle) + "°", rot.x, rot.y + 12 / zoom, "#b2ebf2");
+    mechanismDrawLabel(ok ? "Destino · " + mechanismGroupCount(g) + " elemento(s)" : "⚠ " + check.error, d.x, d.y + 12 / zoom, ok ? "#ffcc80" : "#ff8a80");
+    mechanismDrawLabel("Origem", g.pivot.x, g.pivot.y + 12 / zoom, "#4dd0e1");
+  });
+};
+
+// ---- Seleção múltipla no mapa (clique alterna; arrastar desenha uma caixa)
+function mechanismGroupSelKey(sel) { return sel; }
+function mechanismGroupToggleAt(pick, world) {
+  var line = mechanismCustomLineAt(world), cell = worldToCell(world.x, world.y);
+  if (line) {
+    var i = pick.sel.lines.findIndex(function(l) { return l.id === line.id; });
+    if (i >= 0) pick.sel.lines.splice(i, 1); else pick.sel.lines.push({ id: line.id, x1: line.x1, y1: line.y1, x2: line.x2, y2: line.y2 });
+    return;
+  }
+  if (cell.x >= 0 && cell.y >= 0 && cell.x < COLS && cell.y < ROWS && isCellWall(cell.x, cell.y)) {
+    var j = pick.sel.cells.findIndex(function(c) { return c.x === cell.x && c.y === cell.y; });
+    if (j >= 0) pick.sel.cells.splice(j, 1); else pick.sel.cells.push({ x: cell.x, y: cell.y });
+  } else mechanismToast("Clique sobre um muro ou uma parede (ou arraste uma caixa).");
+}
+function mechanismSegHitsRect(l, r) {
+  var x0 = l.x1, y0 = l.y1, dx = l.x2 - l.x1, dy = l.y2 - l.y1, t0 = 0, t1 = 1;
+  function clip(p, q) { if (p === 0) return q >= 0; var t = q / p; if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } return true; }
+  return clip(-dx, x0 - r.x0) && clip(dx, r.x1 - x0) && clip(-dy, y0 - r.y0) && clip(dy, r.y1 - y0);
+}
+function mechanismGroupSelectRect(pick, d) {
+  var r = { x0: Math.min(d.x0, d.x1), y0: Math.min(d.y0, d.y1), x1: Math.max(d.x0, d.x1), y1: Math.max(d.y0, d.y1) };
+  (state.customEdges || []).forEach(function(it) {
+    if (!it || !mechanismSegHitsRect({ x1: it.x1, y1: it.y1, x2: it.x2, y2: it.y2 }, r)) return;
+    if (!it.id) it.id = "line-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+    if (!pick.sel.lines.some(function(l) { return l.id === it.id; })) pick.sel.lines.push({ id: it.id, x1: it.x1, y1: it.y1, x2: it.x2, y2: it.y2 });
+  });
+  for (var y = Math.max(0, Math.floor(r.y0 / CELL)); y <= Math.min(ROWS - 1, Math.floor(r.y1 / CELL)); y++) for (var x = Math.max(0, Math.floor(r.x0 / CELL)); x <= Math.min(COLS - 1, Math.floor(r.x1 / CELL)); x++) {
+    var cxp = (x + .5) * CELL, cyp = (y + .5) * CELL;
+    if (cxp >= r.x0 && cxp <= r.x1 && cyp >= r.y0 && cyp <= r.y1 && isCellWall(x, y) && !pick.sel.cells.some(function(c) { return c.x === x && c.y === y; })) pick.sel.cells.push({ x: x, y: y });
+  }
+}
+function mechanismUpdatePickBanner() {
+  var banner = R && R.querySelector("#mp-mech-pick-banner"), pick = mechanismPick;
+  if (!banner || !pick) return;
+  var info = banner.querySelector("[data-role=info]");
+  if (!info) return;
+  if (pick.kind === "group") info.textContent = "📍 Clique em muros/paredes para marcar (clique de novo desmarca) ou arraste uma caixa. Marcados: " + pick.sel.lines.length + " muro(s) e " + pick.sel.cells.length + " parede(s).";
+  else if (pick.kind === "dest") info.textContent = "📍 Mova o mouse para posicionar. Gire com ⟲ ⟳ (ou Q/E). Ângulo: " + Math.round(pick.cfg.gangle) + "°. Clique para confirmar.";
+}
+function mechanismStartGroupPick(kind, layer, cfg, onDone) {
+  mechanismInstallStyles();
+  mechanismStartPick("cell", layer, function() {});
+  var pick = mechanismPick;
+  pick.kind = kind; pick.onDone = onDone;
+  pick.sel = { lines: cfg.group ? cfg.group.lines.map(function(l) { return Object.assign({}, l); }) : [], cells: cfg.group ? cfg.group.cells.map(function(c) { return { x: c.x, y: c.y }; }) : [] };
+  pick.cfg = { group: cfg.group, gdx: cfg.gdx, gdy: cfg.gdy, gangle: cfg.gangle };
+  var banner = R.querySelector("#mp-mech-pick-banner");
+  banner.innerHTML = "<span data-role=\"info\"></span>";
+  function btn(label, fn, danger) {
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    b.style.cssText = "padding:7px 12px;border:1px solid " + (danger ? "#9b424b" : "#3484a5") + ";border-radius:7px;background:" + (danger ? "#702b35" : "#185b79") + ";color:#fff;cursor:pointer";
+    b.onclick = fn; banner.appendChild(b); return b;
+  }
+  if (kind === "group") {
+    btn("Concluir (Enter)", function() { mechanismFinishGroupPick(); });
+    btn("Limpar", function() { pick.sel.lines.length = 0; pick.sel.cells.length = 0; mechanismUpdatePickBanner(); draw(); });
+  } else {
+    btn("⟲ 15°", function() { mechanismRotatePick(-15); });
+    btn("⟳ 15°", function() { mechanismRotatePick(15); });
+    btn("⟲ 1°", function() { mechanismRotatePick(-1); });
+    btn("⟳ 1°", function() { mechanismRotatePick(1); });
+  }
+  btn("Cancelar (Esc)", function() { mechanismEndPick(); }, true);
+  mechanismUpdatePickBanner();
+}
+function mechanismRotatePick(delta) {
+  var pick = mechanismPick;
+  if (!pick || pick.kind !== "dest") return;
+  var a = pick.cfg.gangle + delta;
+  pick.cfg.gangle = a > 180 ? a - 360 : a <= -180 ? a + 360 : a;
+  mechanismUpdatePickBanner();
+  draw();
+}
+function mechanismFinishGroupPick() {
+  var pick = mechanismPick;
+  if (!pick || pick.kind !== "group") return;
+  if (!pick.sel.lines.length && !pick.sel.cells.length) { mechanismToast("Marque ao menos um muro ou parede."); return; }
+  var group = mechanismGroupMake(pick.sel.lines, pick.sel.cells);
+  mechanismEndPick();
+  pick.onDone(group);
+}
+var mechanismGroupKeysBound = false;
+function mechanismGroupBindKeys() {
+  if (mechanismGroupKeysBound) return;
+  mechanismGroupKeysBound = true;
+  window.addEventListener("keydown", function(ev) {
+    if (!mechanismPick) return;
+    if (ev.key === "Enter" && mechanismPick.kind === "group") { ev.preventDefault(); mechanismFinishGroupPick(); }
+    else if (mechanismPick.kind === "dest" && (ev.key === "q" || ev.key === "Q")) { ev.preventDefault(); mechanismRotatePick(ev.shiftKey ? -1 : -15); }
+    else if (mechanismPick.kind === "dest" && (ev.key === "e" || ev.key === "E")) { ev.preventDefault(); mechanismRotatePick(ev.shiftKey ? 1 : 15); }
+  }, true);
+}
+var mechanismGroupBaseHandlePick = mechanismHandlePick;
+mechanismHandlePick = function(world, cell) {
+  var pick = mechanismPick;
+  if (pick && pick.kind === "dest") {
+    var d = mechanismGroupDestFromPointer(pick.cfg, world), res = { gdx: d.gdx, gdy: d.gdy, gangle: pick.cfg.gangle };
+    var check = mechanismGroupValidate(pick.cfg.group, res.gdx, res.gdy, res.gangle);
+    if (check.error) { mechanismToast(check.error); return; }
+    mechanismEndPick();
+    pick.onDone(res);
+    return;
+  }
+  return mechanismGroupBaseHandlePick(world, cell);
+};
+var mechanismGroupBasePreview = mechanismDrawPickPreview;
+mechanismDrawPickPreview = function() {
+  var pick = mechanismPick, w = mechanismPickHover;
+  if (pick && pick.kind === "group") {
+    pick.sel.lines.forEach(function(l) { mechanismDrawLineBar(l, "rgba(77,208,225,.35)", Math.max(11, 16 / zoom)); mechanismDrawLineBar(l, "#4dd0e1", Math.max(4, 6 / zoom)); });
+    pick.sel.cells.forEach(function(c) { cx.save(); cx.fillStyle = "rgba(77,208,225,.28)"; cx.strokeStyle = "#4dd0e1"; cx.lineWidth = Math.max(2, 3 / zoom); cx.fillRect(c.x * CELL, c.y * CELL, CELL, CELL); cx.strokeRect(c.x * CELL + 1, c.y * CELL + 1, CELL - 2, CELL - 2); cx.restore(); });
+    if (pick.drag && pick.drag.moved) {
+      var d = pick.drag; cx.save(); cx.fillStyle = "rgba(77,208,225,.12)"; cx.strokeStyle = "#4dd0e1"; cx.setLineDash([6 / zoom, 4 / zoom]); cx.lineWidth = Math.max(1.5, 2 / zoom);
+      cx.fillRect(Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0)); cx.strokeRect(Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0)); cx.restore();
+    } else if (w) {
+      var line = mechanismCustomLineAt(w), cell = worldToCell(w.x, w.y);
+      if (line) mechanismDrawLineBar({ x1: line.x1, y1: line.y1, x2: line.x2, y2: line.y2 }, "rgba(255,255,255,.75)", Math.max(3, 5 / zoom), true);
+      else if (cell.x >= 0 && cell.y >= 0 && cell.x < COLS && cell.y < ROWS && isCellWall(cell.x, cell.y)) { cx.save(); cx.strokeStyle = "rgba(255,255,255,.85)"; cx.setLineDash([6 / zoom, 4 / zoom]); cx.lineWidth = Math.max(2, 3 / zoom); cx.strokeRect(cell.x * CELL + 2, cell.y * CELL + 2, CELL - 4, CELL - 4); cx.restore(); }
+    }
+    return;
+  }
+  if (pick && pick.kind === "dest" && w) {
+    var cfg = pick.cfg, g = cfg.group, dd = mechanismGroupDestFromPointer(cfg, w);
+    cfg.gdx = dd.gdx; cfg.gdy = dd.gdy;
+    var check = mechanismGroupValidate(g, cfg.gdx, cfg.gdy, cfg.gangle), ok = !check.error, color = ok ? "rgba(105,240,174,.95)" : "rgba(255,82,82,.95)";
+    mechanismGroupDraw(g, 0, 0, 0, 0, "rgba(77,208,225,.85)", false);
+    mechanismDrawArrow(g.pivot.x, g.pivot.y, g.pivot.x + cfg.gdx * CELL, g.pivot.y + cfg.gdy * CELL, ok ? "#69f0ae" : "#ff5252");
+    mechanismGroupDraw(g, cfg.gdx, cfg.gdy, cfg.gangle, 1, color, true, Math.max(5, 8 / zoom));
+    mechanismDrawLabel(ok ? "↻ " + Math.round(cfg.gangle) + "° — clique para confirmar" : "⚠ " + check.error, g.pivot.x + cfg.gdx * CELL, g.pivot.y + cfg.gdy * CELL + 14 / zoom, ok ? "#69f0ae" : "#ff8a80");
+    mechanismUpdatePickBanner();
+    return;
+  }
+  return mechanismGroupBasePreview();
+};
+mechanismGroupBindKeys();
