@@ -1011,9 +1011,11 @@ function structDrawDoorNow(a, b, val, meta, opened, key) {
     cx.restore();
   }
 }
-// Quanto a parede de tile "passa" visualmente para fora do tile: espessura da porta (0,14 do tile) menos 1 pixel.
+// Quanto a parede de tile "passa" visualmente para fora do tile. A porta (espessura 0,14 do tile) fica centrada na
+// linha do tile e cobre metade da espessura de cada lado: a parede passa essa metade menos 1 pixel, ficando escondida
+// sob a porta fechada e visível quando ela abre.
 function structWallPass() {
-  return Math.max(0, CELL * 0.14 - 1 / zoom);
+  return Math.max(0, CELL * 0.14 / 2 - 1 / zoom);
 }
 function drawTexturedCellWalls(bounds) {
   var wallsArr = state.walls, metaArr = state.wallMeta || [];
