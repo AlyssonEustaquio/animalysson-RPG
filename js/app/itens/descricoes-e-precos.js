@@ -1,7 +1,7 @@
 function itemIcon(item) {
   const t = norm((item.categoria || "") + " " + (item.tipo || ""));
+  if (t.includes("armadura") || t.includes("escudo")) return "🛡";
   if (t.includes("arma")) return "⚔";
-  if (t.includes("armadura")) return "🛡";
   if (t.includes("pocao") || t.includes("poção")) return "⚗";
   if (t.includes("ferramenta")) return "🧰";
   if (item.magico) return "✦";
@@ -42,7 +42,7 @@ function weaponPropertyExplanation(item) {
   return '<details class="original-details"><summary>Como funcionam as propriedades</summary>' + found.map(([, name, desc]) => `<div class="detail-line"><b>${name}:</b> ${desc}</div>`).join("") + "</details>";
 }
 function weaponMasteryExplanation(value) {
-  const key = String(value || "").toLowerCase().normalize("NFD").replace(/[\̀-\ͯ]/g, "");
+  const key = norm(value);
   const rules = {
     "cleave": "Uma vez por turno, quando acertar uma criatura, você pode fazer um ataque corpo a corpo contra uma segunda criatura a até 1,5 m da primeira e dentro do seu alcance. Em um acerto, role o dano da arma, mas não adicione o modificador de atributo ao dano, a menos que ele seja negativo.",
     "raspar": "Se errar uma criatura com esta arma, você ainda pode causar dano a ela igual ao modificador de atributo usado na jogada de ataque. O dano é do mesmo tipo da arma.",

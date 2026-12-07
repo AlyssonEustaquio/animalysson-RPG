@@ -9,6 +9,11 @@ function switchView(view) {
   ITEM_QUERY = "";
   MONSTER_QUERY = "";
   SPELL_QUERY = "";
+  ITEM_CATEGORY = "Todas";
+  MONSTER_TYPE = "Todos";
+  SPELL_LEVEL = "Todos";
+  SPELL_SCHOOL = "Todas";
+  SPELL_CLASS = "Todas";
   render();
 }
 function updateTabs() {

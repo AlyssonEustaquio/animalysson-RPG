@@ -37,7 +37,7 @@ function vPer() {
 }
 function modalIdent() {
   return `<h2>Identidade</h2>
-  <label>Nome<br><input style="width:100%" value="${(S.name || "").replace(/"/g, "&quot;")}" oninput="S.name=this.value;salvarFicha()"></label>
+  <label>Nome<br><input style="width:100%" value="${escHtml(S.name || "")}" oninput="S.name=this.value;salvarFicha()"></label>
   <p style="margin-top:12px;color:var(--mute)">Espécie, classe e origem têm seções próprias na ficha.</p>
   <div class="modal-actions"><button class="btn" onclick="closeModal()">Concluir</button></div>`;
 }

@@ -1,6 +1,4 @@
 (function () {
-  var versao = Date.now();
-
   var modulos = [
     { nome: "rolagem", partes: [
       "js/rolagem/dados-3d.js",
@@ -124,6 +122,7 @@
       "js/app/inventario/pagina-do-inventario.js",
       "js/app/mapas/pagina-do-mapa.js",
       "js/app/navegacao.js",
+      "js/app/melhorias.js",
       "js/app/inicializacao.js"
     ] }
   ];
@@ -134,7 +133,7 @@
 
   function baixar(parte) {
     if (!ehArquivo(parte)) return Promise.resolve(parte);
-    return fetch(parte + "?v=" + versao).then(function (resposta) {
+    return fetch(parte, { cache: "no-cache" }).then(function (resposta) {
       if (!resposta.ok) throw new Error("Não foi possível carregar " + parte);
       return resposta.text();
     });
@@ -154,7 +153,10 @@
     window.__appPronto = true;
     window.dispatchEvent(new Event("animalysson:pronto"));
   }).catch(function (erro) {
-    document.body.insertAdjacentHTML("beforeend", '<p style="padding:16px;color:#c53131">' + erro.message + "</p>");
+    var aviso = document.createElement("p");
+    aviso.style.cssText = "padding:16px;color:#d58b78";
+    aviso.textContent = erro.message;
+    document.body.appendChild(aviso);
     throw erro;
   });
 })();
