@@ -98,6 +98,7 @@
       "js/sistemas/mapa/combate-ataques.js",
       "js/sistemas/mapa/combate-menu.js",
       "js/sistemas/mapa/combate-automatico-e-turnos.js",
+      "js/sistemas/mapa/combate-etapas.js",
       "js/sistemas/mapa/combate-hud-e-modo.js",
       "js/sistemas/mapa/inventario-e-menu-do-mapa.js",
       "js/sistemas/mapa/montagem-e-desmontagem.js",

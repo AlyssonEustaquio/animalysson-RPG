@@ -18,9 +18,9 @@ function autoCombatSees(mon, pl) {
     if (C.dist(mon, pl) > AUTO_COMBAT_SIGHT) return false;
     return combatLineOfSight(mon, pl);
   }
-function autoCombatBegin(opts) {
+function autoCombatBegin(opts, onReady) {
     var C = getCombat();
-    if (!C || !combatAvailable() || C.ativo()) return null;
+    if (!C || !combatAvailable() || C.ativo() || combatSeqBusy) return false;
     var join = {}, seeds = (opts.aggressors || []).concat(opts.victims || []);
     (opts.victims || []).forEach(function(v) {
       if (v.tipo !== "player" && C.faccao(v) !== "monstros") {
@@ -43,16 +43,9 @@ function autoCombatBegin(opts) {
       })) join[o.id] = true;
       else if (o.aliado && opts.player && C.dist(o, opts.player) <= AUTO_COMBAT_SIGHT) join[o.id] = true;
     });
-    var lines = C.iniciarCombate({ filtro: function(t) {
+    return combatRunInitiative({ filtro: function(t) {
       return !!join[t.id];
-    }, primeiro: opts.first ? opts.first.id : null });
-    if (!C.ativo()) return null;
-    stopKeyMove();
-    clickMovePath = [];
-    clickMoveExitPending = false;
-    if (opts.reason) lines.unshift(opts.reason);
-    combatRefreshUi();
-    return lines;
+    }, primeiro: opts.first ? opts.first.id : null, reason: opts.reason }, onReady);
   }
 function autoCombatTick() {
     if (!R || !cv || autoCombatBusy || appMode !== "player" || !combatAvailable()) return;
@@ -77,8 +70,7 @@ function autoCombatTick() {
       var names = seers.slice(0, 3).map(function(t) {
         return t.nome;
       }).join(", ") + (seers.length > 3 ? " e outros" : "");
-      var lines = autoCombatBegin({ player: pl, aggressors: seers, reason: "⚔ " + names + (seers.length > 1 ? " viram" : " viu") + " o personagem! O combate começou." });
-      if (lines) combatShowLog("⚔ Combate iniciado", lines, combatRefreshUi);
+      autoCombatBegin({ player: pl, aggressors: seers, reason: "⚔ " + names + (seers.length > 1 ? " viram" : " viu") + " o personagem! O combate começou." });
     } finally {
       autoCombatBusy = false;
     }
@@ -93,9 +85,8 @@ function combatStart() {
       combatToast("O combate já está em andamento.");
       return;
     }
-    var lines = C.iniciarCombate();
-    combatRefreshUi();
-    combatShowLog("⚔ Início do combate", lines, combatRefreshUi);
+    if (combatSeqBusy) return;
+    if (!combatRunInitiative({ reason: "⚔ Início do combate: rolando a iniciativa de cada criatura." })) combatToast("Não há criaturas no mapa para entrar em combate.");
   }
 function combatEndTurn() {
     var C = getCombat();
@@ -105,13 +96,22 @@ function combatEndTurn() {
       combatToast("Aguarde: não é o turno do personagem.");
       return;
     }
-    var lines = C.encerrarTurnoAtual();
+    if (combatSeqBusy) {
+      combatToast("Aguarde: o combate está em andamento.");
+      return;
+    }
+    var seq = ++combatSeqId;
+    combatSeqBusy = true;
+    var lines = C.proximoTurno();
     combatRefreshUi();
-    combatShowLog("Fim do turno", lines, combatRefreshUi);
+    combatSeqPost(seq, "Fim do turno", lines, function() {
+      combatRunAutoTurns(seq);
+    }, 600);
   }
 function combatStop() {
     var C = getCombat();
     if (!combatActive()) return;
+    combatSeqCancel();
     var lines = C.encerrar("manual");
     combatRefreshUi();
     combatShowLog("Combate encerrado", lines, combatRefreshUi);
@@ -124,6 +124,10 @@ function combatShowRegistry() {
   }
 function combatStepAllowed(token, next) {
     var C = getCombat();
+    if (combatSeqBusy) {
+      combatToast("Aguarde: o combate está em andamento.");
+      return false;
+    }
     if (!C || isHexMap() || !combatState().ativo) return true;
     var r = C.podeMover(token, { x: token.x, y: token.y }, next);
     if (!r.ok) {

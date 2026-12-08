@@ -39,7 +39,7 @@ function drawFogAndLight(viewW, viewH) {
   }
 function drawToken(t, sel) {
     var sq = t.raio || 1;
-    var c = isHexMap() ? worldTravelPos && t === currentPlayer() ? worldTravelPos : cellCenter(t.x, t.y) : keyMoveVis && t === currentPlayer() ? keyMoveVis : cellCenter(t.x + (sq - 1) / 2, t.y + (sq - 1) / 2);
+    var c = isHexMap() ? worldTravelPos && t === currentPlayer() ? worldTravelPos : cellCenter(t.x, t.y) : keyMoveVis && t === currentPlayer() ? keyMoveVis : combatTokenAnim[t.id] ? combatTokenAnim[t.id] : cellCenter(t.x + (sq - 1) / 2, t.y + (sq - 1) / 2);
     var r = isHexMap() ? CELL * 0.31 * Math.max(1, Math.sqrt(sq)) : sq * CELL * 0.42;
     cx.beginPath();
     cx.arc(c.x, c.y, r, 0, Math.PI * 2);

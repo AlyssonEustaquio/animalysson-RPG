@@ -543,6 +543,7 @@ function mountNow(el) {
     draw();
   }
 function unmount() {
+  if (typeof combatSeqCancel === "function") combatSeqCancel();
     mountRequestId++;
     if (autoCombatTimer) {
       window.clearInterval(autoCombatTimer);

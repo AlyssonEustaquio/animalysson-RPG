@@ -10,10 +10,7 @@ function combatAfterPlayerAction() {
     var C = getCombat();
     if (!C.ativo()) return;
     var cur = C.atual();
-    if (cur && C.controladoPorIA(cur)) {
-      var lines = C.executarTurnosAutomaticos();
-      if (lines.length) combatShowLog("Turnos dos monstros", lines, combatRefreshUi);
-    }
+    if (cur && C.controladoPorIA(cur)) combatBeginAutoTurns();
   }
 function combatWeaponDialog(actor, title, filter, semMod, onChosen) {
     var dlg = combatDialog(title, "Escolha a arma do ataque.", 480);
@@ -97,15 +94,19 @@ function combatPerformAttackBase(actor, atq, bonusMode) {
     if (!candidates.length && bonusMode === "nick") actor.eco.nick = false;
     if (!candidates.length && bonusMode === "bonus") actor.eco.bonus = true;
     combatPickToken("Alvo de " + atq.nome, "Criaturas visíveis dentro do alcance.", candidates, function(target) {
-      var started = null;
       if (!C.ativo() && actor.tipo === "player") {
-        started = autoCombatBegin({ player: actor, victims: [target], first: actor, reason: "⚔ O personagem atacou " + target.nome + "! O combate começou." });
-        if (started && !bonusMode) {
-          var pay2 = combatPayAttack(actor, st);
-          if (!pay2.ok) {
-            combatShowLog("Ataque", started.concat([pay2.motivo]));
-            return;
-          }
+        var iniciou = autoCombatBegin({ player: actor, victims: [target], first: actor, reason: "⚔ O personagem atacou " + target.nome + "! O combate começou." }, function() {
+          resolverAtaque(target, true);
+        });
+        if (iniciou) return;
+      }
+      resolverAtaque(target, false);
+      function resolverAtaque(target, started) {
+      if (started && !bonusMode) {
+        var pay2 = combatPayAttack(actor, st);
+        if (!pay2.ok) {
+          combatShowLog("Ataque", [pay2.motivo]);
+          return;
         }
       }
       var res = C.atacar(actor, target, atq, {});
@@ -118,7 +119,6 @@ function combatPerformAttackBase(actor, atq, bonusMode) {
         }
       }
       C.registrar(res.linhas);
-      if (started) res.linhas = started.concat(res.linhas);
       var buttons = [];
       var nick = C.stats(actor).maestria && atq.maestria && C.util.norm(atq.maestria) === "nick";
       if (res.ok && !bonusMode && atq.leve && atq.melee && nick && !actor.eco.nick && C.ativo()) {
@@ -132,6 +132,7 @@ function combatPerformAttackBase(actor, atq, bonusMode) {
         } });
       }
       combatFinishAction(res, buttons);
+      }
     });
   }
 function combatLightExtra(actor, mode) {
@@ -280,12 +281,7 @@ function combatSpellDialog(actor) {
           return C.dist(actor, t) <= cells;
         });
       }
-      var autoLines = null;
-      if (!C.ativo() && actor.tipo === "player" && (ef === "ataque" || ef === "salva") && alvos.length) {
-        autoLines = autoCombatBegin({ player: actor, victims: alvos.filter(function(t) {
-          return t !== actor;
-        }), first: actor, reason: "⚔ O personagem atacou com " + (nome.value.trim() || "uma magia") + "! O combate começou." });
-      }
+      var conjurar = function() {
       combatSkipWait = true;
       var res;
       try {
@@ -308,8 +304,18 @@ function combatSpellDialog(actor) {
       }
       if (res && res.ok !== false && actor.tipo === "player") beginActionWait(spellCastMs(nome.value.trim(), acao.value));
       combatClose(dlg);
-      if (autoLines) res.linhas = autoLines.concat(res.linhas || []);
       combatFinishAction(res);
+      };
+      if (!C.ativo() && actor.tipo === "player" && (ef === "ataque" || ef === "salva") && alvos.length) {
+        var iniciouMagia = autoCombatBegin({ player: actor, victims: alvos.filter(function(t) {
+          return t !== actor;
+        }), first: actor, reason: "⚔ O personagem atacou com " + (nome.value.trim() || "uma magia") + "! O combate começou." }, conjurar);
+        if (iniciouMagia) {
+          combatClose(dlg);
+          return;
+        }
+      }
+      conjurar();
     }, { primary: true }));
     dlg.panel.appendChild(actions);
   }

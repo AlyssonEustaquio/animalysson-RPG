@@ -106,26 +106,38 @@ function verificarFim() {
       if (!herois.length) return "derrota";
       return null;
     }
-C.iniciar = function(opts) {
+C.listaDoCombate = function(opts) {
       opts = opts || {};
-      var s = est(), L = [];
       var lista = toks().filter(function(t) {
         return !t.morto && (t.tipo === "player" || t.monsterId || t.tipo === "npc" || t.tipo === "enemy" || t.hpMax != null);
       });
       if (typeof opts.filtro === "function") lista = lista.filter(opts.filtro);
-      if (!lista.length) return ["Não há criaturas no mapa para entrar em combate."];
-      var rolagens = lista.map(function(t) {
-        var st = preparar(t);
-        t.eco = novaEco();
-        t.efeitos = {};
-        t.escondido = false;
-        if (window.Dados3D) window.Dados3D.lancador(t.id);
-        var r = d20(t.surpreso ? -1 : 0);
-        var bonus = st.iniciativa + (Number(t.bonusIniciativa) || 0) - 2 * (t.exaustao || 0);
-        return { id: t.id, nome: nomeDe(t), valor: r.dado + bonus, des: st.mods.DES, desempate: Math.random() };
+      return lista.slice().sort(function(a, b) {
+        return (b.tipo === "player" ? 1 : 0) - (a.tipo === "player" ? 1 : 0);
       });
-      if (window.Dados3D) window.Dados3D.lancador(null);
-      rolagens.sort(function(a, b) {
+    };
+C.rolarIniciativa = function(t) {
+      var st = preparar(t);
+      t.eco = novaEco();
+      t.efeitos = {};
+      t.escondido = false;
+      var anterior = window.Dados3D ? window.Dados3D.lancadorAtual() : null;
+      if (window.Dados3D) window.Dados3D.lancador(t.id);
+      var r;
+      try {
+        r = d20(t.surpreso ? -1 : 0);
+      } finally {
+        if (window.Dados3D) window.Dados3D.lancador(anterior);
+      }
+      var bonus = st.iniciativa + (Number(t.bonusIniciativa) || 0) - 2 * (t.exaustao || 0);
+      var valor = r.dado + bonus;
+      var dados = r.modo ? "d20 (" + (r.modo === -1 ? "desvantagem" : "vantagem") + ": " + r.dados.join(" e ") + " → " + r.dado + ")" : "d20 " + r.dado;
+      return { id: t.id, nome: nomeDe(t), valor: valor, des: st.mods.DES, desempate: Math.random(), texto: nomeDe(t) + " rola iniciativa: " + dados + " " + (bonus >= 0 ? "+ " : "− ") + Math.abs(bonus) + " = " + valor };
+    };
+C.definirOrdem = function(rolagens, opts) {
+      opts = opts || {};
+      var s = est(), L = [];
+      rolagens = rolagens.slice().sort(function(a, b) {
         return b.valor - a.valor || b.des - a.des || b.desempate - a.desempate;
       });
       if (opts.primeiro) {
@@ -149,8 +161,9 @@ C.iniciar = function(opts) {
       });
       s.registro = [];
       s.xpGanho = 0;
-      lista.forEach(function(t) {
-        delete t.surpreso;
+      rolagens.forEach(function(x) {
+        var t = porId(x.id);
+        if (t) delete t.surpreso;
       });
       L.push("Combate iniciado! Iniciativa: " + rolagens.map(function(x) {
         return x.nome + " " + x.valor;
@@ -160,6 +173,14 @@ C.iniciar = function(opts) {
       if (primeiro) L.push.apply(L, iniciarTurno(primeiro));
       registrar(L);
       return L;
+    };
+C.iniciar = function(opts) {
+      var lista = C.listaDoCombate(opts);
+      if (!lista.length) return ["Não há criaturas no mapa para entrar em combate."];
+      var rolagens = lista.map(function(t) {
+        return C.rolarIniciativa(t);
+      });
+      return C.definirOrdem(rolagens, opts);
     };
 C.encerrar = function(motivo) {
       var s = est(), L = [];

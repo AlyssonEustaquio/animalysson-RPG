@@ -40,30 +40,28 @@ function escolherAlvoIA(t) {
       });
       return cand[0];
     }
-function passoIA(t, cel, L) {
+function* passoIAEtapa(t, cel) {
       var de = { x: t.x, y: t.y }, custo = tem(t, "caido") ? 2 : 1;
       if (movimentoRestante(t) < custo) return false;
       env.mover(t, cel.x, cel.y);
       t.eco.mov += custo;
+      yield { mover: { de: de, para: { x: cel.x, y: cel.y }, custo: custo }, linhas: [] };
       var oa = ataquesDeOportunidade(t, de, { x: cel.x, y: cel.y });
-      if (oa.length) L.push.apply(L, oa);
+      if (oa.length) yield { linhas: oa };
       return !t.morto;
     }
-C.turnoIA = function(t) {
-      var L = [], s = preparar(t);
+function* turnoIAEtapas(t) {
+      var s = preparar(t);
       if (incapacitado(t) || t.hp <= 0) {
-        L.push(nomeDe(t) + " está incapacitado e perde o turno.");
-        registrar(L);
-        return L;
+        yield { linhas: [nomeDe(t) + " está incapacitado e perde o turno."] };
+        return;
       }
       if (tem(t, "caido")) {
-        L.push.apply(L, C.levantar(t));
+        var lev = C.levantar(t);
+        if (lev.length) yield { linhas: lev };
       }
       var alvo = escolherAlvoIA(t);
-      if (!alvo) {
-        registrar(L);
-        return L;
-      }
+      if (!alvo) return;
       var acoes = s.ataques || [];
       var atkAcoes = acoes.filter(function(a) {
         return a.tipo === "ataque";
@@ -71,25 +69,20 @@ C.turnoIA = function(t) {
       var salvaAcoes = acoes.filter(function(a) {
         return a.tipo === "salva" && a.recarga && t.recargas[a.nome] !== false;
       });
-      var usouSalva = false;
-      salvaAcoes.forEach(function(a) {
-        if (usouSalva) return;
-        var raioAcao = a.area || 6;
-        var alvos = toks().filter(function(o) {
+      for (var si = 0; si < salvaAcoes.length; si++) {
+        var sa = salvaAcoes[si];
+        var raioAcao = sa.area || 6;
+        var alvosArea = toks().filter(function(o) {
           return o !== t && viva(o) && hostis(t, o) && o.hp > 0 && dist(t, o) <= raioAcao && env.linhaVisao(t, o);
         });
-        if (!alvos.length) return;
-        usouSalva = true;
-        t.recargas[a.nome] = false;
+        if (!alvosArea.length) continue;
+        t.recargas[sa.nome] = false;
         t.eco.acao = false;
-        L.push(nomeDe(t) + " usa " + a.nome + ".");
-        alvos.forEach(function(o) {
-          L.push.apply(L, aplicarAcaoSalva(t, o, a));
-        });
-      });
-      if (usouSalva) {
-        registrar(L);
-        return L;
+        yield { linhas: [nomeDe(t) + " usa " + sa.nome + "."] };
+        for (var ai = 0; ai < alvosArea.length; ai++) {
+          yield { linhas: aplicarAcaoSalva(t, alvosArea[ai], sa) };
+        }
+        return;
       }
       var seq = [], multi = acoes.find(function(a) {
         return a.tipo === "multi";
@@ -107,20 +100,21 @@ C.turnoIA = function(t) {
         var salvaLivre = acoes.find(function(a) {
           return a.tipo === "salva" && !a.recarga && a.area;
         });
+        var fez0 = false;
         if (salvaLivre) {
           var area = toks().filter(function(o) {
             return o !== t && viva(o) && hostis(t, o) && o.hp > 0 && dist(t, o) <= salvaLivre.area && env.linhaVisao(t, o);
           });
           if (area.length) {
-            L.push(nomeDe(t) + " usa " + salvaLivre.nome + ".");
-            area.forEach(function(o) {
-              L.push.apply(L, aplicarAcaoSalva(t, o, salvaLivre));
-            });
+            fez0 = true;
+            yield { linhas: [nomeDe(t) + " usa " + salvaLivre.nome + "."] };
+            for (var gi = 0; gi < area.length; gi++) {
+              yield { linhas: aplicarAcaoSalva(t, area[gi], salvaLivre) };
+            }
           }
         }
-        if (!L.length) L.push(nomeDe(t) + " não tem ataques utilizáveis e aguarda.");
-        registrar(L);
-        return L;
+        if (!fez0) yield { linhas: [nomeDe(t) + " não tem ataques utilizáveis e aguarda."] };
+        return;
       }
       var primeira = seq[0];
       var distancia = dist(t, alvo);
@@ -130,39 +124,36 @@ C.turnoIA = function(t) {
         var rota = env.caminho ? env.caminho(t, alvo, alcNec, 200) : null;
         if (rota && rota.length) {
           var passos = 0;
+          yield { linhas: [nomeDe(t) + " avança em direção a " + nomeDe(alvo) + "."] };
           for (var i = 0; i < rota.length; i++) {
             if (movimentoRestante(t) < (tem(t, "caido") ? 2 : 1)) {
               if (t.eco.acao && !t.eco.dash && i < rota.length && veloc(t) > 0) {
                 t.eco.dash = true;
                 t.eco.movExtra += veloc(t);
                 t.eco.acao = false;
-                L.push(nomeDe(t) + " usa Disparada.");
+                yield { linhas: [nomeDe(t) + " usa Disparada."] };
               } else break;
             }
-            if (!passoIA(t, rota[i], L)) break;
+            var andou = yield* passoIAEtapa(t, rota[i]);
+            if (!andou) break;
             passos++;
             if (pegadaDist(t.x, t.y, raio(t), alvo.x, alvo.y, raio(alvo)) <= alcNec) break;
           }
-          if (passos) L.unshift(nomeDe(t) + " avança " + mts(passos) + " m.");
+          if (passos) yield { linhas: [nomeDe(t) + " percorreu " + mts(passos) + " m."] };
         }
         distancia = dist(t, alvo);
       }
-      if (t.morto) {
-        registrar(L);
-        return L;
-      }
-      if (!t.eco.acao) {
-        registrar(L);
-        return L;
-      }
+      if (t.morto) return;
+      if (!t.eco.acao) return;
       t.eco.acao = false;
       var alvoAtual = alvo;
       var fez = false;
-      seq.forEach(function(a) {
-        if (t.morto || incapacitado(t)) return;
+      for (var k = 0; k < seq.length; k++) {
+        var a = seq[k];
+        if (t.morto || incapacitado(t)) break;
         if (alvoAtual.morto || alvoAtual.hp <= 0 && !ehJogador(alvoAtual)) {
           var novo = escolherAlvoIA(t);
-          if (!novo) return;
+          if (!novo) break;
           alvoAtual = novo;
         }
         var d0 = dist(t, alvoAtual);
@@ -170,14 +161,35 @@ C.turnoIA = function(t) {
         var atq = atqDeMonstro(a, modo);
         var r = atacar(t, alvoAtual, atq, {});
         if (!r.ok && /fora do alcance|linha de visão/.test(r.linhas[0])) {
-          if (!fez) L.push(r.linhas[0]);
-          return;
+          if (!fez) yield { linhas: [r.linhas[0]] };
+          continue;
         }
         fez = true;
-        L.push.apply(L, r.linhas);
-      });
+        yield { linhas: r.linhas, golpe: k + 1, total: seq.length };
+      }
+    }
+C.turnoIA = function(t) {
+      var L = [], g = turnoIAEtapas(t), r;
+      while (!(r = g.next()).done) {
+        if (r.value && r.value.linhas) L.push.apply(L, r.value.linhas);
+      }
       registrar(L);
       return L;
+    };
+C.turnoIAPassos = function(t) {
+      var g = turnoIAEtapas(t);
+      return {
+        proximo: function() {
+          var anterior = window.Dados3D ? window.Dados3D.lancadorAtual() : null;
+          if (window.Dados3D) window.Dados3D.lancador(t.id);
+          try {
+            var r = g.next();
+            return r.done ? null : r.value;
+          } finally {
+            if (window.Dados3D) window.Dados3D.lancador(anterior);
+          }
+        }
+      };
     };
 function aplicarAcaoSalva(t, alvo, a) {
       var L = [];

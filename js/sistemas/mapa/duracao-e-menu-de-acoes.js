@@ -3,7 +3,7 @@ var COMBAT_COST_MS = { acao: 6000, bonus: 3000, reacao: 0 };
 var actionBusy = null;
 var combatSkipWait = false;
 function actionLocked() {
-    return !!(actionBusy && Date.now() < actionBusy.until) || !!(window.Dados3D && window.Dados3D.ocupado());
+    return combatSeqBusy || !!(actionBusy && Date.now() < actionBusy.until) || !!(window.Dados3D && window.Dados3D.ocupado());
   }
 function weaponSwingMs(weapon, twoHands, thrown) {
     if (!weapon) return 700;
