@@ -89,7 +89,8 @@ function draw() {
     cx.fillStyle = "#0a0a0b";
     cx.fillRect(0, 0, W, H);
     cx.save();
-    cx.translate(ox, oy);
+    var fxT = fxTremorOffset();
+    cx.translate(ox + fxT.x, oy + fxT.y);
     cx.scale(zoom, zoom);
     var viewX0 = -ox / zoom, viewY0 = -oy / zoom, viewX1 = (W - ox) / zoom, viewY1 = (H - oy) / zoom;
     var partSeam = 0.5 / zoom;
@@ -160,6 +161,7 @@ function draw() {
     if (!isHexMap() && typeof creativeDrawLevelTransitions === "function") creativeDrawLevelTransitions();
     drawLocalPortals();
     if (!isHexMap() && typeof drawMapMechanisms === "function") drawMapMechanisms();
+    fxDraw();
     if (!isHexMap() && typeof creativeDrawSelectionOverlay === "function") creativeDrawSelectionOverlay();
     if (!isHexMap()) {
       drawToolPreview();

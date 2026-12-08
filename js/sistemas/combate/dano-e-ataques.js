@@ -298,7 +298,32 @@ function nomeMaestria(txt) {
       var mapa = { cleave: "cleave", nick: "nick", vex: "vex", sap: "sap", lento: "lento", slow: "lento", empurrar: "empurrar", push: "empurrar", derrubar: "derrubar", topple: "derrubar", raspar: "raspar", graze: "raspar" };
       return mapa[n] || null;
     }
+function fxSnap(t) {
+      var sq = t.raio || 1;
+      return { id: t.id, x: t.x + (sq - 1) / 2, y: t.y + (sq - 1) / 2 };
+    }
+function fxEmitir(ev) {
+      var fila = window.CombateEventos = window.CombateEventos || [];
+      fila.push(ev);
+      if (fila.length > 200) fila.splice(0, 100);
+      return ev;
+    }
 function atacar(att, alvo, atq, opts) {
+      var ev = fxEmitir({ k: "golpe", de: fxSnap(att), para: fxSnap(alvo), nome: atq.nome, arma: !!atq.arma, distancia: !!atq.distancia, magia: !!atq.magia, tipoDano: atq.dano && atq.dano[0] ? atq.dano[0].tipo : "", acertou: false, critico: false, dano: 0, matou: false, seed: Math.floor(Math.random() * 1e6) });
+      var estavaVivo = !alvo.morto;
+      var r = atacarBase(att, alvo, atq, opts);
+      if (!r || !r.ok) {
+        var fila = window.CombateEventos, i = fila.indexOf(ev);
+        if (i >= 0) fila.splice(i, 1);
+        return r;
+      }
+      ev.acertou = !!r.acertou;
+      ev.critico = !!r.critico;
+      ev.dano = r.dano;
+      ev.matou = estavaVivo && !!alvo.morto;
+      return r;
+    }
+function atacarBase(att, alvo, atq, opts) {
       opts = opts || {};
       var L = [];
       var sa = preparar(att), sd = preparar(alvo);

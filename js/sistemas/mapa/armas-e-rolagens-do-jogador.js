@@ -184,7 +184,9 @@ function visibleEdgesForPlayer(player, range) {
   }
 function postRollChat(title, lines, buttons, done) {
     function run() {
-      window.ChatRolagens.postar(title, lines, buttons, done);
+      fxDrenar(function() {
+        window.ChatRolagens.postar(title, lines, buttons, done);
+      });
     }
     if (window.Dados3D) window.Dados3D.aoTerminar(run);
     else run();

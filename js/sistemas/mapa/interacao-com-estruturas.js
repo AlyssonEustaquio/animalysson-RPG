@@ -10,6 +10,7 @@ function edgeActionLabel(val, meta) {
   }
 function openDoorEdge(edge, open) {
     var val = getEdgeVal(edge), meta = getEdgeMeta(edge);
+    fxPorta(edge, val === EDGE_SECRET_DOOR_C || val === EDGE_SECRET_DOOR_O ? "secreta" : "portaAbrir", { abrir: !!open });
     if (val === EDGE_SECRET_DOOR_C || val === EDGE_SECRET_DOOR_O) {
       setEdgeVal(edge, open ? EDGE_SECRET_DOOR_O : EDGE_SECRET_DOOR_C);
       setEdgeMeta(edge, meta);
@@ -32,6 +33,7 @@ function interactWithEdge(edge) {
       }
       if (val === EDGE_SECRET_WALL) {
         meta.open = !meta.open;
+        fxPorta(edge, "secreta", { abrir: meta.open });
         appAlertMessage("msg032", meta.open ? "O mecanismo foi acionado e a passagem secreta se abriu." : "A passagem secreta foi fechada.");
         save();
         draw();
@@ -71,6 +73,7 @@ function interactWithEdge(edge) {
         var command = String(approach).trim().toLowerCase();
         if (command === "arrombar" || command === "knock") {
           meta.open = true;
+          fxPorta(edge, "arrombar", { depois: "portaAbrir" });
           if (arcaneConfigured) {
             meta.arcaneSuppressedUntil = now + 10 * 60 * 1e3;
             appAlertMessage("msg036", "Arrombar abriu a porta. A Tranca Arcana fica suprimida por 10 minutos.");
@@ -86,9 +89,11 @@ function interactWithEdge(edge) {
             } else {
               meta.locked = false;
               meta.open = true;
+              fxPorta(edge, "chave", { depois: "portaAbrir" });
               appAlertMessage("msg040", "A chave correta destranca e abre a porta.");
             }
           } else {
+            fxPorta(edge, "chave", { sucesso: false });
             appAlertMessage("msg041", "Esta chave não corresponde à fechadura.");
           }
         } else {
@@ -99,10 +104,12 @@ function interactWithEdge(edge) {
           var roll = numberPrompt(testName + " — CD " + dc + ". Informe o total:", dc, 0, 60);
           if (roll == null) return;
           if (roll >= dc) {
+            fxPorta(edge, checkIsForce ? "forcar" : "gazua", { sucesso: true, depois: "portaAbrir" });
             meta.open = true;
             if (!arcaneConfigured) meta.locked = false;
             appAlertMessage("msg042", checkIsForce ? "Sucesso! Você força a porta e consegue abri-la." : "Sucesso! Você vence a fechadura e abre a porta.");
           } else {
+            fxPorta(edge, checkIsForce ? "forcar" : "gazua", { sucesso: false });
             appAlertMessage("msg043", "Falha. A porta continua trancada.");
           }
         }
@@ -125,6 +132,7 @@ function interactWithEdge(edge) {
       }
       if (meta.barred && appConfirmMessage("msg045", "O personagem está do lado em que consegue alcançar e levantar a barra? (OK = ação Utilizar)")) {
         meta.open = true;
+        fxPorta(edge, "barra", { depois: "portaAbrir" });
         save();
         draw();
         appAlertMessage("msg046", "Você levanta a barra com uma ação Utilizar e abre a porta.");
@@ -133,9 +141,13 @@ function interactWithEdge(edge) {
       var forceRoll = numberPrompt("Força (Atletismo) para forçar a porta — CD " + Number(meta.dcForce || 15) + ". Informe o total:", 15, 0, 60);
       if (forceRoll == null) return;
       if (forceRoll >= Number(meta.dcForce || 15)) {
+        fxPorta(edge, "forcar", { sucesso: true, depois: "portaAbrir" });
         meta.open = true;
         appAlertMessage("msg047", "Você força a porta e consegue abri-la.");
-      } else appAlertMessage("msg089", "A porta não cede.");
+      } else {
+        fxPorta(edge, "forcar", { sucesso: false });
+        appAlertMessage("msg089", "A porta não cede.");
+      }
       save();
       draw();
       return;

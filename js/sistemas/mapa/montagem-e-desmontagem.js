@@ -544,6 +544,7 @@ function mountNow(el) {
   }
 function unmount() {
   if (typeof combatSeqCancel === "function") combatSeqCancel();
+  if (typeof fxCancelar === "function") fxCancelar();
     mountRequestId++;
     if (autoCombatTimer) {
       window.clearInterval(autoCombatTimer);

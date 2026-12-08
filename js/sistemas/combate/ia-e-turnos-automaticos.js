@@ -193,6 +193,7 @@ C.turnoIAPassos = function(t) {
     };
 function aplicarAcaoSalva(t, alvo, a) {
       var L = [];
+      fxEmitir({ k: "salva", de: fxSnap(t), para: fxSnap(alvo), nome: a.nome || "", tipoDano: a.dano && a.dano[0] ? a.dano[0].tipo : "", area: a.area || 0, seed: Math.floor(Math.random() * 1e6) });
       var rs = salvar(alvo, a.atributo, a.cd, { magico: false });
       L.push(rs.texto);
       var parts = [];

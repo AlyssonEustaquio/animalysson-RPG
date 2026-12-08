@@ -437,6 +437,10 @@ function mechanismInteractNearby(player, lines) {
       if (Math.max(Math.abs(cell.x - player.x), Math.abs(cell.y - player.y)) > 1) return;
       if (trap.trigger === "wall" && !isCellWall(cell.x, cell.y)) return;
     }
+    if (trap.trigger === "interact") {
+      var lp = mechanismTrapPosition(trap);
+      fxAmbiente("alavanca", lp.x, lp.y, { seed: 5 }, 0);
+    }
     mechanismActivate(trap, player, player.x, player.y);
     count++;
     if (lines) lines.push("Você aciona: " + (trap.name || (MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit).label) + ".");
@@ -454,6 +458,7 @@ function mechanismActivate(trap, token, fromX, fromY) {
   trap.triggerCount = (Number(trap.triggerCount) || 0) + 1;
   trap.lastTriggeredAt = Date.now();
   trap.discovered = true;
+  fxArmadilha(trap, token);
   if (type === "lethal") {
     token.hp = 0; token.hpMax = Number(token.hpMax) || mechanismGetMaxHp(token); token.morto = true; token.inconsciente = false;
     message = message || (trap.name || "A armadilha") + " consome a vítima instantaneamente!";
@@ -645,9 +650,14 @@ function mechanismDisarmAt(trap, token) {
     if (roll == null) return "cancelled";
     if (roll >= dc) {
       trap.active = false; trap.disarmed = true; trap.discovered = true;
+      var dp = mechanismTrapPosition(trap);
+      fxAmbiente("desarmar", dp.x, dp.y, { sucesso: true, seed: 9 }, 0);
       save(); draw(); appAlertMessage("mechanism-disarmed", "Sucesso! Você desarmou " + (trap.name || "a armadilha") + ".");
       return "disarmed";
     }
+    var fp = mechanismTrapPosition(trap);
+    fxAmbiente("desarmar", fp.x, fp.y, { sucesso: false, seed: 9 }, 0);
+    fxAtrasoArmadilha = 1100;
     appAlertMessage("mechanism-failed", "Falha! O mecanismo dispara.");
     mechanismActivate(trap, token, token.x, token.y);
     return "triggered";
@@ -672,6 +682,7 @@ function mechanismDiscoverNearby(player, radius) {
     var distance = Math.max(Math.abs(Number(targetCell.x) - Number(player.x)), Math.abs(Number(targetCell.y) - Number(player.y)));
     if (distance > radius || !mechanismSeesCell(player.x, player.y, targetCell) || passive < Number(trap.dcDetection || 15)) return;
     trap.discovered = true; found.push(trap.name || (MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit).label);
+    fxAmbiente("busca", pos.x, pos.y, { sucesso: true, seed: 4 }, 0);
   });
   if (found.length) {
     save(); draw();
@@ -689,6 +700,8 @@ function mechanismSearchAt(cell) {
     var distance = Math.max(Math.abs(Number(targetCell.x) - cell.x), Math.abs(Number(targetCell.y) - cell.y));
     if (distance <= 3 && mechanismSeesCell(cell.x, cell.y, targetCell) && roll >= Number(trap.dcDetection || 15)) { trap.discovered = true; found.push(trap.name || (MECHANISM_TYPES[trap.type] || MECHANISM_TYPES.pit).label); }
   });
+  var sp = cellCenter(cell.x, cell.y);
+  fxAmbiente("busca", sp.x, sp.y, { sucesso: found.length > 0, seed: 4 }, 0);
   save(); draw();
   appAlertMessage("mechanism-search", found.length ? "Armadilhas encontradas: " + found.join(", ") + "." : "Você não encontrou armadilhas nesta área.");
 }

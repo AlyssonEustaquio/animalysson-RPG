@@ -192,13 +192,16 @@ C.magia = function(t, p) {
           if (t.concentracao) L.push("Concentração em " + t.concentracao + " foi encerrada.");
           t.concentracao = p.nome || "magia";
         }
+        if (p.efeito !== "ataque") fxEmitir({ k: "magia", de: fxSnap(t), alvos: (p.alvos || []).filter(function(a) {
+          return !a.morto;
+        }).map(fxSnap), nome: p.nome || "", tipoDano: p.tipoDano || "", efeito: p.efeito || "", area: p.area || 0, seed: Math.floor(Math.random() * 1e6) });
         (p.alvos || []).forEach(function(alvo) {
           if (alvo.morto) return;
           if (p.efeito === "cura") {
             var rc = rolar(p.dados, false);
             if (rc) L.push.apply(L, curar(alvo, rc.total));
           } else if (p.efeito === "ataque") {
-            var atq = { nome: p.nome || "Magia", bonus: p.bonus, distancia: true, alcanceNormal: p.alcance || 99, alcanceMax: p.alcance || 99, dano: [{ dados: p.dados, tipo: p.tipoDano }], magico: true, arma: false };
+            var atq = { nome: p.nome || "Magia", magia: true, bonus: p.bonus, distancia: true, alcanceNormal: p.alcance || 99, alcanceMax: p.alcance || 99, dano: [{ dados: p.dados, tipo: p.tipoDano }], magico: true, arma: false };
             L.push.apply(L, atacar(t, alvo, atq, {}).linhas);
           } else if (p.efeito === "salva") {
             var rs = salvar(alvo, p.atributo, p.cd, { magico: true });
