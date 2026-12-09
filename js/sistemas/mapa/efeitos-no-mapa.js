@@ -182,7 +182,16 @@ function fxRodar(item, done) {
     }, dur + 60) };
     if (!done) fxAtual = null;
   }
+function fxEscola(nome) {
+    if (!nome || !window.SPELLS || typeof normalizeRpgText !== "function") return "";
+    var k = normalizeRpgText(nome).trim();
+    var s = window.SPELLS.find(function(sp) {
+      return normalizeRpgText(sp.n) === k || normalizeRpgText(sp.en) === k;
+    });
+    return s ? s.escola || "" : "";
+  }
 function fxItemDeEvento(ev) {
+    if ((ev.k === "magia" || ev.magia) && !ev.escola) ev.escola = fxEscola(ev.nome);
     var plano = window.EfeitosVisuais.planejar(ev);
     var tD = ev.de && ev.de.id ? fxTokenPorId(ev.de.id) : null, tP = ev.para && ev.para.id ? fxTokenPorId(ev.para.id) : null;
     if (appMode === "player" && (tD || tP) && !((tD && isTokenVisible(tD)) || (tP && isTokenVisible(tP)))) return null;

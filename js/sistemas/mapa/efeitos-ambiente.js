@@ -611,97 +611,6 @@
 
   var DUR = { espada: 700, machado: 800, estocada: 600, esmagar: 800, soco: 600, flecha: 900, virote: 800, pedra: 850, arremesso: 850, mordida: 800, garras: 750, ferrao: 700, chifrada: 750, cauda: 800, pancada: 850, chute: 800, tentaculo: 850, toque: 850, cuspe: 900, raioFogo: 950, bolaFogo: 1700, gelo: 1000, relampago: 800, acido: 950, necrotico: 1200, radiante: 1100, misseis: 1100, nuvem: 1300, trovao: 1000, psiquico: 1100, cura: 1300, runas: 1300, sopro: 1300, orbe: 950, gazua: 1700, chave: 1500, forcar: 1500, arrombar: 1200, portaAbrir: 900, secreta: 1300, barra: 1000, alavanca: 1000, busca: 1200, desarmar: 1500, fosso: 1300, estacas: 1200, teto: 1400, dardos: 1000, agulha: 900, portal: 1300, eletrico: 1000, sangue: 900, pedraRolante: 1500, esmagador: 1200, maldicao: 1400, piso: 1200, elevador: 1200, rostoVerde: 1400, morte: 1200 };
 
-  /* ---------- Classificação: ação -> arte ---------- */
-  function classificarGolpe(ev) {
-    var n = norm(ev.nome), t = norm(ev.tipoDano);
-    if (/arco|zarabatana|dardo/.test(n)) return "flecha";
-    if (/besta|virote/.test(n)) return "virote";
-    if (/funda|pedra|rocha/.test(n)) return "pedra";
-    if (/mord|dentad|presa|devor/.test(n)) return "mordida";
-    if (/garra|arranh|unha/.test(n)) return "garras";
-    if (/ferr|picad|ferroada/.test(n)) return "ferrao";
-    if (/chifr|cornad|investida|empal/.test(n)) return "chifrada";
-    if (/cauda|rabo/.test(n)) return "cauda";
-    if (/tentac/.test(n)) return "tentaculo";
-    if (/cuspe|cuspir|jato/.test(n)) return "cuspe";
-    if (/toque|dren/.test(n)) return "toque";
-    if (/casco|chute|pisot|pisao/.test(n)) return "chute";
-    if (/soco|punho|desarmad/.test(n)) return "soco";
-    if (/pancada|cabecad|esmag|golpe/.test(n) && !/espada|machad/.test(n)) return "pancada";
-    if (ev.distancia && ev.arma) return "arremesso";
-    if (/machad|alabard|glaive|picareta|cutelo/.test(n)) return "machado";
-    if (/maca|clava|martelo|cajado|bastao|flagelo|porrete|marreta|malho/.test(n)) return "esmagar";
-    if (/adaga|rapieira|lanca|florete|tridente|pique|estoque|azagaia|espeto/.test(n)) return "estocada";
-    if (/espada|cimitarra|sabre|katana|foice|lamina|corte|machad/.test(n)) return "espada";
-    if (/cort/.test(t)) return ev.arma ? "espada" : "garras";
-    if (/perfur/.test(t)) return ev.arma ? "estocada" : "mordida";
-    if (/contund/.test(t)) return ev.arma ? "esmagar" : "pancada";
-    return null;
-  }
-  function classificarMagia(ev) {
-    var n = norm(ev.nome), t = norm(ev.tipoDano);
-    if (ev.efeito === "cura" || /cura|curar|restaur|sagrad.*toque|palavra curativa|mao.*consagr/.test(n)) return "cura";
-    if (/bola de fogo|fireball|esfera flamej/.test(n)) return "bolaFogo";
-    if (/raio de fogo|fire bolt|chama|labareda|flecha.*fogo|queimante/.test(n)) return "raioFogo";
-    if (/misse?il|missel|magic missile|dardos? ?(do|de) ?mago/.test(n)) return "misseis";
-    if (/sopro|baforada|bafo|maos flamejantes|cone de/.test(n)) return "sopro";
-    if (/relampago|lightning|toque chocante|choque|raio\b/.test(n) && !/gelo|enfraquec|solar|ardente/.test(n)) return "relampago";
-    if (/gelo|geada|frio|congel|glac|neve/.test(n)) return "gelo";
-    if (/acid|corros/.test(n)) return "acido";
-    if (/trovao|estrondo|thunder|onda trovej|sino/.test(n)) return "trovao";
-    if (/palavra radiante|chama sagrada|punicao|smite|raio solar|luz do dia|radiante/.test(n)) return "radiante";
-    if (/necrot|macabr|enfraquec|dren|vampir|inflig|sombra|morte/.test(n)) return "necrotico";
-    if (/psiqu|mente|dissonante|zombaria|vicious/.test(n)) return "psiquico";
-    if (/veneno|fedorent|borrifada/.test(n)) return "nuvem";
-    if (/fogo/.test(t)) return ev.area ? "bolaFogo" : "raioFogo";
-    if (/gelo|frio/.test(t)) return "gelo";
-    if (/eletric|relamp/.test(t)) return "relampago";
-    if (/acid/.test(t)) return "acido";
-    if (/necrot/.test(t)) return "necrotico";
-    if (/radiant/.test(t)) return "radiante";
-    if (/forca|energia/.test(t)) return "misseis";
-    if (/trovej/.test(t)) return "trovao";
-    if (/venen/.test(t)) return "nuvem";
-    if (/psiq/.test(t)) return "psiquico";
-    return t ? "orbe" : "runas";
-  }
-  /* Converte um evento do jogo em um plano de animação (coordenadas em células). */
-  function planejar(ev) {
-    var plano = { plays: [], lunge: false, shake: 0, flash: null, textos: [], morte: false };
-    if (ev.k === "golpe") {
-      var arte = ev.magia ? classificarMagia({ nome: ev.nome, tipoDano: ev.tipoDano, efeito: "ataque" }) : classificarGolpe(ev) || "orbe";
-      var cor = tipoCor(ev.tipoDano || (ev.magia ? "" : "cortante"));
-      plano.plays.push({ tipo: arte, de: ev.de, para: ev.para, o: { hit: !!ev.acertou, c: cor.c, c2: cor.c2, seed: ev.seed || 7 } });
-      plano.lunge = !ev.distancia && !ev.magia && /espada|machado|estocada|esmagar|soco|mordida|garras|ferrao|chifrada|cauda|pancada|chute|tentaculo|toque/.test(arte);
-      if (ev.acertou) {
-        plano.flash = ev.critico ? [255, 215, 90] : cor.c;
-        plano.shake = ev.critico ? 1 : /machado|esmagar|pancada|chute|chifrada/.test(arte) ? 0.6 : 0.25;
-        plano.textos.push({ txt: String(ev.dano != null ? ev.dano : ""), cor: ev.critico ? "#ffd54a" : "#ff6b5b", grande: !!ev.critico, alvo: true, prefixo: ev.critico ? "CRÍTICO " : "" });
-        plano.morte = !!ev.matou;
-      } else plano.textos.push({ txt: "Errou", cor: "#cfd6de", alvo: true });
-    } else if (ev.k === "magia") {
-      var tipo = classificarMagia(ev), cm = tipoCor(ev.efeito === "cura" ? "cura" : ev.tipoDano);
-      var alvos = ev.alvos && ev.alvos.length ? ev.alvos : [];
-      var agrupa = alvos.length > 1 && /bolaFogo|nuvem|trovao|sopro|runas|psiquico/.test(tipo);
-      var lista = agrupa ? [centroide(alvos)] : alvos.length ? alvos : [ev.de];
-      var area = agrupa ? Math.max(ev.area || 0, alvos.reduce(function (m, a) { return Math.max(m, Math.hypot(a.x - lista[0].x, a.y - lista[0].y)); }, 0) + 1.2) : ev.area || 2;
-      lista.forEach(function (a, i) {
-        plano.plays.push({ tipo: tipo, de: ev.de, para: a, atraso: agrupa ? 0 : i * 140, o: { hit: true, c: cm.c, c2: cm.c2, seed: (ev.seed || 11) + i, area: area, n: 3 } });
-      });
-      plano.shake = /bolaFogo|trovao/.test(tipo) ? 0.8 : 0;
-      plano.flash = tipo === "cura" ? null : cm.c;
-    } else if (ev.k === "salva") {
-      var cs = tipoCor(ev.tipoDano), ts = /sopro|baf|cone/.test(norm(ev.nome)) ? "sopro" : classificarMagia({ nome: ev.nome, tipoDano: ev.tipoDano, area: ev.area });
-      plano.plays.push({ tipo: ts, de: ev.de, para: ev.para, o: { hit: true, c: cs.c, c2: cs.c2, seed: ev.seed || 5, area: ev.area || 2 } });
-      plano.flash = cs.c;
-    }
-    return plano;
-  }
-  function centroide(l) {
-    var s = l.reduce(function (a, p) { return { x: a.x + p.x, y: a.y + p.y }; }, { x: 0, y: 0 });
-    return { x: s.x / l.length, y: s.y / l.length };
-  }
-
   global.EfeitosVisuais = {
     efeitos: E,
     nomes: function () { return Object.keys(E); },
@@ -710,9 +619,7 @@
       var fn = E[tipo];
       if (fn) fn(g, Math.max(0, Math.min(1, p)), o);
     },
-    classificarGolpe: classificarGolpe,
-    classificarMagia: classificarMagia,
-    planejar: planejar,
+    DUR: DUR,
     tipoCor: tipoCor
   };
 })(window);

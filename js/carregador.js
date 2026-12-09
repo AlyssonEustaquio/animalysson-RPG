@@ -65,7 +65,9 @@
     { nome: "efeitos", partes: [
       "js/sistemas/mapa/efeitos-visuais.js",
       "js/sistemas/mapa/efeitos-magias.js",
-      "js/sistemas/mapa/efeitos-ambiente.js"
+      "js/sistemas/mapa/efeitos-ambiente.js",
+      "js/sistemas/mapa/efeitos-extras.js",
+      "js/sistemas/mapa/efeitos-classificacao.js"
     ] },
     { nome: "mapa", partes: [
       "(function() {\n\"use strict\";",
