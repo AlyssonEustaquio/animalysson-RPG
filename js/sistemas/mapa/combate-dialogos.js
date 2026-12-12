@@ -26,6 +26,7 @@ function combatRefreshUi() {
     combatHudSig = "";
     renderCombatHud();
     updateCombatPanelUi();
+    tokenParaFicha(currentPlayer());
     save();
     draw();
   }

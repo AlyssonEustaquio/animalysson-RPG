@@ -105,6 +105,7 @@
       "js/sistemas/mapa/combate-ataques.js",
       "js/sistemas/mapa/combate-menu.js",
       "js/sistemas/mapa/combate-automatico-e-turnos.js",
+      "js/sistemas/mapa/ficha-no-combate.js",
       "js/sistemas/mapa/combate-etapas.js",
       "js/sistemas/mapa/efeitos-no-mapa.js",
       "js/sistemas/mapa/combate-hud-e-modo.js",

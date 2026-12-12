@@ -44,20 +44,23 @@ function combatPcStats(token) {
     var profile = playerActionProfile(token);
     var saves = {};
     ["FOR", "DES", "CON", "INT", "SAB", "CAR"].forEach(function(attr) {
-      saves[attr] = sheet.abilityMods[attr] + (sheet.saveProficiencies.indexOf(attr) >= 0 ? sheet.proficiencyBonus : 0);
+      saves[attr] = fichaAtiva() && typeof Ficha.salvaBonus === "function" ? Ficha.salvaBonus(attr) : sheet.abilityMods[attr] + (sheet.saveProficiencies.indexOf(attr) >= 0 ? sheet.proficiencyBonus : 0);
     });
+    var apaManual = profile.ataquesPorAcao !== "auto" && Number(profile.ataquesPorAcao) > 0 ? Number(profile.ataquesPorAcao) : 0;
     var masteryDefault = ["Bárbaro", "Guerreiro", "Paladino", "Guardião", "Ladino"].indexOf(sheet.className) >= 0;
     return {
       atrib: sheet.scores,
       prof: sheet.proficiencyBonus,
       salvas: saves,
-      ca: combatArmorClassFor(sheet, profile),
+      ca: combatArmorClassFor(sheet, profile) + (fichaAtiva() ? Ficha.caExtra() : 0),
+      iniciativa: fichaAtiva() ? Ficha.iniciativa() : undefined,
+      defesas: fichaAtiva() ? fichaDefesas() : undefined,
       pvMax: sheet.hp,
       veloc: sheet.speedCells,
       classe: sheet.className,
       maestria: profile.maestria == null ? masteryDefault : !!profile.maestria,
       nivel: sheet.level || 1,
-      ataquesPorAcao: Math.max(1, Math.min(4, Number(profile.ataquesPorAcao) || 1)),
+      ataquesPorAcao: Math.max(1, Math.min(4, apaManual || (fichaAtiva() ? ataquesPorAcao() : 1))),
       pericias: sheet.skillBonuses,
       dadoVida: sheet.hitDie
     };
@@ -79,7 +82,11 @@ function combatWeaponAttack(token, weapon, mode, opts) {
     }
     var isTorchWeapon = !!(weapon && weapon._inv && (weapon._inv.armaTocha || weapon._inv.itemId === "equip-140"));
     var torchLit = isTorchWeapon && typeof creativeTorchIsLit === "function" && creativeTorchIsLit(weapon._inv);
-    var damageMod = (opts.semMod ? Math.min(0, abilityMod) : abilityMod) + invWeaponMagic(weapon);
+    var estiloMod = 0;
+    if (fichaTemEstilo("Arquearia") && range.ranged) bonus += 2;
+    if (fichaTemEstilo("Duelismo") && !range.ranged && !opts.duasMaos && props.indexOf("duas maos") < 0 && invEquippedWeapons().length <= 1) estiloMod = 2;
+    var duasArmasMod = fichaTemEstilo("Combate com Duas Armas") && opts.semMod ? Math.max(0, abilityMod) : 0;
+    var damageMod = (opts.semMod ? Math.min(0, abilityMod) : abilityMod) + duasArmasMod + estiloMod + invWeaponMagic(weapon);
     var damage = isTorchWeapon ? "1" : dice + (damageMod > 0 ? "+" + damageMod : damageMod < 0 ? String(damageMod) : "");
     if (!isTorchWeapon && profile.damageOverride && !opts.semMod && profile.weaponId === weapon.id) damage = profile.damageOverride;
     var type = isTorchWeapon ? (torchLit ? "fogo" : "contundente") : (RPGCombate.util.canonicoDano(weapon.dano) || "contundente");
@@ -97,7 +104,7 @@ function combatWeaponAttack(token, weapon, mode, opts) {
       leve: /\bleve\b/.test(props),
       acuidade: finesse,
       pesada: props.indexOf("pesada") >= 0,
-      maestria: weapon.maestria || "",
+      maestria: fichaArmaPermiteMaestria(weapon) ? weapon.maestria || "" : "",
       tempoMs: weaponSwingMs(weapon, !!opts.duasMaos, !!thrown),
       atributoMod: ability,
       modAtributo: abilityMod,
@@ -111,7 +118,8 @@ function combatUnarmedAttack(token) {
     var ability = monk && sheet.abilityMods.DES > sheet.abilityMods.FOR ? "DES" : "FOR";
     var mod = sheet ? sheet.abilityMods[ability] : 0;
     var bonus = sheet ? mod + sheet.proficiencyBonus : 0;
-    var damage = monk ? "1d6" + (mod > 0 ? "+" + mod : mod < 0 ? String(mod) : "") : String(Math.max(1, 1 + mod));
+    var dadoMonge = fichaDadoArtesMarciais(sheet ? sheet.level || 1 : 1);
+    var damage = monk ? dadoMonge + (mod > 0 ? "+" + mod : mod < 0 ? String(mod) : "") : fichaTemEstilo("Combate Desarmado") ? "1d6" + (mod > 0 ? "+" + mod : mod < 0 ? String(mod) : "") : String(Math.max(1, 1 + mod));
     return { nome: "Golpe desarmado", tempoMs: 700, bonus, distancia: false, alcanceNormal: 1, alcanceMax: 1, dano: [{ dados: damage, tipo: "contundente" }], arma: true, leve: false, acuidade: monk, pesada: false, maestria: "", atributoMod: ability, modAtributo: mod, magico: false, melee: true, desarmado: true };
   }
 function combatDefaultAttack(token) {
@@ -342,6 +350,8 @@ function getCombat() {
         return window.MONSTERS || [];
       },
       pcStats: combatPcStats,
+      fichaRecurso: fichaRecurso,
+      fichaGastar: fichaGastar,
       pcAtaquePadrao: combatDefaultAttack,
       linhaVisao: combatLineOfSight,
       mover: function(t, x, y) {

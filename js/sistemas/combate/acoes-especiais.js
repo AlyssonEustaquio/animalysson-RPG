@@ -6,14 +6,14 @@ function usar(t, tipo, fn) {
       registrar(L);
       return { ok: true, linhas: L };
     }
-C.disparada = function(t) {
-      return usar(t, "acao", function() {
+C.disparada = function(t, custo) {
+      return usar(t, custo || "acao", function() {
         if (est().ativo) t.eco.movExtra += Math.max(0, veloc(t));
         return [nomeDe(t) + " usa Disparada: deslocamento adicional de " + mts(Math.max(0, veloc(t))) + " m neste turno."];
       });
     };
-C.desengajar = function(t) {
-      return usar(t, "acao", function() {
+C.desengajar = function(t, custo) {
+      return usar(t, custo || "acao", function() {
         t.eco.desengajou = true;
         return [nomeDe(t) + " usa Desengajar: seu movimento não provoca ataques de oportunidade neste turno."];
       });
@@ -35,8 +35,8 @@ C.ajudar = function(t, alvo, tipo) {
         return [nomeDe(t) + " usa Ajudar: " + nomeDe(alvo) + " terá vantagem no próximo ataque ou teste de habilidade."];
       });
     };
-C.esconder = function(t) {
-      return usar(t, "acao", function() {
+C.esconder = function(t, custo) {
+      return usar(t, custo || "acao", function() {
         var b = bonusPericia(t, "Furtividade", "DES") - 2 * (t.exaustao || 0);
         var armaduraPesada = env.armaduraDesvantagem ? env.armaduraDesvantagem(t) : false;
         var r = d20(armaduraPesada ? -1 : 0);
@@ -192,6 +192,7 @@ C.magia = function(t, p) {
           if (t.concentracao) L.push("Concentração em " + t.concentracao + " foi encerrada.");
           t.concentracao = p.nome || "magia";
         }
+        if (p.descricao) L.push(p.descricao);
         if (p.efeito !== "ataque") fxEmitir({ k: "magia", de: fxSnap(t), alvos: (p.alvos || []).filter(function(a) {
           return !a.morto;
         }).map(fxSnap), nome: p.nome || "", tipoDano: p.tipoDano || "", efeito: p.efeito || "", area: p.area || 0, seed: Math.floor(Math.random() * 1e6) });
@@ -202,7 +203,13 @@ C.magia = function(t, p) {
             if (rc) L.push.apply(L, curar(alvo, rc.total));
           } else if (p.efeito === "ataque") {
             var atq = { nome: p.nome || "Magia", magia: true, bonus: p.bonus, distancia: true, alcanceNormal: p.alcance || 99, alcanceMax: p.alcance || 99, dano: [{ dados: p.dados, tipo: p.tipoDano }], magico: true, arma: false };
-            L.push.apply(L, atacar(t, alvo, atq, {}).linhas);
+            for (var rr = 0; rr < (p.raios || 1); rr++) {
+              if (alvo.morto) break;
+              L.push.apply(L, atacar(t, alvo, atq, {}).linhas);
+            }
+          } else if (p.efeito === "auto") {
+            var ra = rolar(p.dados, false);
+            if (ra) L.push.apply(L, aplicarDano(alvo, [{ valor: ra.total, tipo: p.tipoDano }], { magico: true, fonte: t }).linhas);
           } else if (p.efeito === "salva") {
             var rs = salvar(alvo, p.atributo, p.cd, { magico: true });
             L.push(rs.texto);
@@ -218,59 +225,109 @@ C.magia = function(t, p) {
         return L;
       });
     };
+function furiaBonus(n) {
+      return n >= 16 ? 4 : n >= 9 ? 3 : 2;
+    }
+function recursoRestante(t, idFicha, padrao) {
+      if (env.fichaRecurso) {
+        var r = env.fichaRecurso(t, idFicha);
+        if (r) return r.restante;
+      }
+      if (t.usos[idFicha] == null) t.usos[idFicha] = padrao;
+      return t.usos[idFicha];
+    }
+function gastarRecurso(t, idFicha, qtd) {
+      qtd = qtd == null ? 1 : qtd;
+      if (env.fichaGastar && env.fichaRecurso && env.fichaRecurso(t, idFicha)) {
+        env.fichaGastar(t, idFicha, qtd);
+        return;
+      }
+      t.usos[idFicha] = (t.usos[idFicha] == null ? 0 : t.usos[idFicha]) - qtd;
+    }
 C.caracteristicas = function(t) {
       var s = stats(t), out = [];
       if (s.tipo !== "pc") return out;
       preparar(t);
-      var u = t.usos;
-      if (s.classe === "Guerreiro") {
-        if (u.retomar == null) u.retomar = 2;
-        out.push({ id: "retomar", nome: "Retomar o Fôlego", custo: "bonus", restante: u.retomar, desc: "Cura 1d10 + nível de Guerreiro." });
+      var n = s.nivel || 1, cl = s.classe;
+      if (cl === "Guerreiro") {
+        out.push({ id: "retomar", nome: "Retomar o Fôlego", custo: "bonus", restante: recursoRestante(t, "retomar", 2), desc: "Cura 1d10 + nível de Guerreiro." });
+        if (n >= 2) out.push({ id: "surto", nome: "Surto de Ação", custo: null, restante: recursoRestante(t, "surto", 1), desc: "Uma ação adicional neste turno (não serve para Usar Magia)." });
       }
-      if (s.classe === "Bárbaro") {
-        if (u.furia == null) u.furia = 2;
-        out.push({ id: "furia", nome: t.efeitos && t.efeitos.furia ? "Encerrar Fúria" : "Fúria", custo: "bonus", restante: u.furia, desc: "Resistência a dano físico, +2 de dano com Força e vantagem em testes e salvaguardas de Força." });
+      if (cl === "Bárbaro") out.push({ id: "furia", nome: t.efeitos && t.efeitos.furia ? "Encerrar Fúria" : "Fúria", custo: "bonus", restante: recursoRestante(t, "furia", 2), desc: "+" + furiaBonus(n) + " de dano corpo a corpo com FOR e resistência a dano físico." });
+      if (cl === "Paladino") out.push({ id: "maos", nome: "Mãos Consagradas", custo: "bonus", restante: recursoRestante(t, "imposicao", 5 * n), desc: "Cura gastando pontos da reserva." });
+      if (cl === "Ladino" && n >= 2) {
+        out.push({ id: "astucia_correr", nome: "Astúcia Ardilosa: Correr", custo: "bonus", restante: "∞", desc: "Disparada como ação bônus." });
+        out.push({ id: "astucia_desengajar", nome: "Astúcia Ardilosa: Desengajar", custo: "bonus", restante: "∞", desc: "Desengajar como ação bônus." });
+        out.push({ id: "astucia_esconder", nome: "Astúcia Ardilosa: Esconder", custo: "bonus", restante: "∞", desc: "Esconder como ação bônus." });
       }
-      if (s.classe === "Paladino") {
-        if (u.maos == null) u.maos = 5 * (s.nivel || 1);
-        out.push({ id: "maos", nome: "Mãos Consagradas", custo: "bonus", restante: u.maos, desc: "Gasta pontos da reserva para curar uma criatura tocada." });
+      if (cl === "Monge" && n >= 2) {
+        var foco = recursoRestante(t, "foco", n);
+        out.push({ id: "rajada", nome: "Rajada de Golpes", custo: "bonus", restante: foco, desc: "1 ponto de foco: dois golpes desarmados." });
+        out.push({ id: "defesa_paciente", nome: "Defesa Paciente", custo: "bonus", restante: foco, desc: "1 ponto de foco: Esquivar como ação bônus." });
+        out.push({ id: "passo_vento", nome: "Passo do Vento", custo: "bonus", restante: foco, desc: "1 ponto de foco: Desengajar e Disparada como ação bônus." });
       }
       return out;
     };
 C.usarCaracteristica = function(t, id, param) {
-      var s = stats(t);
-      var cars = C.caracteristicas(t), car = cars.find(function(c) {
+      var s = stats(t), n = s.nivel || 1, car = C.caracteristicas(t).find(function(c) {
         return c.id === id;
       });
       if (!car) return { ok: false, linhas: ["Característica indisponível."] };
       if (id === "furia" && t.efeitos && t.efeitos.furia) {
-        delete t.efeitos.furia;
-        var L0 = [nomeDe(t) + " encerra a Fúria."];
-        registrar(L0);
-        return { ok: true, linhas: L0 };
+        t.efeitos.furia = false;
+        var Lf = [nomeDe(t) + " encerra a Fúria."];
+        registrar(Lf);
+        return { ok: true, linhas: Lf };
       }
-      if (car.restante <= 0) return { ok: false, linhas: [car.nome + " não tem usos restantes."] };
-      return usar(t, car.custo, function() {
+      if (typeof car.restante === "number" && car.restante <= 0) return { ok: false, linhas: [car.nome + " não tem usos restantes."] };
+      if (id === "astucia_correr") return C.disparada(t, "bonus");
+      if (id === "astucia_desengajar") return C.desengajar(t, "bonus");
+      if (id === "astucia_esconder") return C.esconder(t, "bonus");
+      var exec = function() {
         if (id === "retomar") {
-          t.usos.retomar -= 1;
-          var r = rolar("1d10+" + (s.nivel || 1), false);
-          return [nomeDe(t) + " usa Retomar o Fôlego (1d10+" + (s.nivel || 1) + " = " + r.total + ")."].concat(curar(t, r.total));
+          gastarRecurso(t, "retomar");
+          var rr = rolar("1d10+" + n, false);
+          return [nomeDe(t) + " usa Retomar o Fôlego."].concat(curar(t, rr ? rr.total : 0));
+        }
+        if (id === "surto") {
+          gastarRecurso(t, "surto");
+          t.eco.acao = true;
+          return [nomeDe(t) + " usa Surto de Ação e ganha uma ação adicional neste turno."];
         }
         if (id === "furia") {
-          t.usos.furia -= 1;
+          gastarRecurso(t, "furia");
           t.efeitos.furia = true;
-          t.efeitos.furiaAtividade = true;
-          return [nomeDe(t) + " entra em Fúria: resistência a dano contundente, cortante e perfurante, +2 de dano com Força e vantagem em testes e salvaguardas de Força."];
+          return [nomeDe(t) + " entra em Fúria: +" + furiaBonus(n) + " de dano corpo a corpo e resistência a dano contundente, cortante e perfurante."];
         }
         if (id === "maos") {
-          var alvo = param && param.alvo ? param.alvo : t;
-          var q = Math.max(1, Math.min(t.usos.maos, Math.round(Number(param && param.quantidade) || 1)));
-          if (dist(t, alvo) > 1) return [nomeDe(alvo) + " está fora do alcance."];
-          t.usos.maos -= q;
-          return [nomeDe(t) + " usa Mãos Consagradas (" + q + " pontos)."].concat(curar(alvo, q));
+          var q = Math.max(1, Math.min(car.restante, Math.floor(Number(param && param.quantidade) || 1)));
+          gastarRecurso(t, "imposicao", q);
+          return [nomeDe(t) + " usa Mãos Consagradas (" + q + " pontos)."].concat(curar(param && param.alvo ? param.alvo : t, q));
+        }
+        if (id === "rajada") {
+          gastarRecurso(t, "foco");
+          t.eco.rajada = 2;
+          return [nomeDe(t) + " usa Rajada de Golpes: dois golpes desarmados."];
+        }
+        if (id === "defesa_paciente") {
+          gastarRecurso(t, "foco");
+          t.eco.esquiva = true;
+          return [nomeDe(t) + " usa Defesa Paciente: ataques contra ele têm desvantagem até o início do próximo turno."];
+        }
+        if (id === "passo_vento") {
+          gastarRecurso(t, "foco");
+          t.eco.desengajou = true;
+          if (est().ativo) t.eco.movExtra += Math.max(0, veloc(t));
+          return [nomeDe(t) + " usa Passo do Vento: não provoca ataques de oportunidade e dobra o deslocamento."];
         }
         return [];
-      });
+      };
+      if (car.custo == null) {
+        var Lx = exec();
+        registrar(Lx);
+        return { ok: true, linhas: Lx };
+      }
+      return usar(t, car.custo, exec);
     };
 C.descansarCurto = function(t, dadoVida) {
       var s = stats(t), L = [];
@@ -283,7 +340,7 @@ C.descansarCurto = function(t, dadoVida) {
         L.push(nomeDe(t) + " gasta 1 Dado de Vida (d" + dadoVida + (s.mods.CON ? sinal(s.mods.CON) : "") + " = " + Math.max(1, r) + ").");
         L.push.apply(L, curar(t, Math.max(1, r)));
       }
-      if (s.classe === "Guerreiro") t.usos.retomar = Math.min(2, (t.usos.retomar == null ? 0 : t.usos.retomar) + 1);
+      if (!env.fichaRecurso && s.classe === "Guerreiro") t.usos.retomar = Math.min(2, (t.usos.retomar == null ? 0 : t.usos.retomar) + 1);
       L.push(nomeDe(t) + " termina um descanso curto.");
       registrar(L);
       return L;

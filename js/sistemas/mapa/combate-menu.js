@@ -209,8 +209,9 @@ function openCombatMenu() {
     });
     if (st.tipo === "pc") {
       add(acao, "Magia", "acao", function() {
-        combatSpellDialog(actor);
-      });
+        if (fichaAtiva()) combatSheetSpellDialog(actor);
+        else combatSpellDialog(actor);
+      }, fichaAtiva() && !fichaPodeConjurar() ? "A ficha não tem truques nem magias preparadas." : null);
       add(acao, "Influenciar", "acao", function() {
         combatSkillDialog(actor, "Influenciar", ["Enganação", "Intimidação", "Atuação", "Persuasão", "Adestrar Animais"], "influenciar");
       });
@@ -245,9 +246,33 @@ function openCombatMenu() {
               combatFinishAction(C.usarCaracteristica(actor, car.id, { alvo: t, quantidade: q }));
             });
           });
+        } else if (car.id === "rajada") {
+          combatPickToken("Rajada de Golpes", "Alvo dos dois golpes desarmados.", combatNearby(actor, function(t) {
+            return C.hostis(actor, t) && C.dist(actor, t) <= 1;
+          }).map(function(t) {
+            return t;
+          }), function(t) {
+            var uso = C.usarCaracteristica(actor, car.id);
+            if (!uso.ok) {
+              combatFinishAction(uso);
+              return;
+            }
+            var atqR = combatUnarmedAttack(actor), linhasR = uso.linhas.slice();
+            for (var gi = 0; gi < 2 && !t.morto; gi++) linhasR.push.apply(linhasR, C.atacar(actor, t, atqR, {}).linhas);
+            actor.eco.rajada = 0;
+            C.registrar(linhasR.slice(uso.linhas.length));
+            combatFinishAction({ ok: true, linhas: linhasR });
+          });
         } else combatFinishAction(C.usarCaracteristica(actor, car.id));
       }, null, car.desc);
     });
+    if (st.tipo === "pc" && fichaAtiva() && recursosAtivos().some(function(r) {
+      return !FICHA_RECURSOS_DO_MENU[r.id];
+    })) {
+      add(bonus, "Recursos da ficha…", null, function() {
+        combatResourcesDialog(actor);
+      });
+    }
     var mov = section("Movimento e interação", false);
     add(mov, "Levantar-se", null, function() {
       var l = C.levantar(actor);

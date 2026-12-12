@@ -56,7 +56,8 @@ function getCharacterSheetActionData() {
         else if (invSp.penalidade) speedMeters = Math.max(1.5, speedMeters - invSp.penalidade);
       }
       var speedCells = Math.max(1, Math.round((speedMeters || 9) / 1.5));
-      var toolsBonus = abilityMods.DES + (bg && normalizeRpgText(bg.i || "") === "ferramentas de ladrao" ? proficiencyBonus : 0);
+      var temLadrao = (bg && normalizeRpgText(bg.i || "") === "ferramentas de ladrao") || ["Ladino", "Artífice"].indexOf(cls.n) >= 0;
+      var toolsBonus = abilityMods.DES + (temLadrao ? proficiencyBonus : 0) + (temLadrao && (S.exp || []).indexOf("Ferramentas de Ladrão") >= 0 ? proficiencyBonus : 0);
       return {
         name: String(S.name || "Personagem"),
         className: cls.n || "",
@@ -102,7 +103,7 @@ function playerActionProfile(player) {
       armorId: "",
       shield: false,
       maestria: null,
-      ataquesPorAcao: 1
+      ataquesPorAcao: "auto"
     };
     Object.keys(defaults).forEach(function(key) {
       if (profile[key] == null) profile[key] = defaults[key];
@@ -116,6 +117,10 @@ function playerActionProfile(player) {
       if (Number(profile.attackRange) === 6) profile.attackRange = 0;
       profile.weaponId = profile.weaponId || "";
       profile.configVersion = 2;
+    }
+    if (profile.ataquesPorAcaoV !== 3) {
+      profile.ataquesPorAcao = "auto";
+      profile.ataquesPorAcaoV = 3;
     }
     var sheet = getCharacterSheetActionData();
     if (sheet) {

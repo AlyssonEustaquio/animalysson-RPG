@@ -132,7 +132,7 @@ function configurePlayerActionProfile(player) {
     })), profile.armorId || "");
     addSelectField("Escudo", "shield", [["0", "Não"], ["1", "Sim (+2 CA)"]], profile.shield ? "1" : "0");
     addSelectField("Maestria de arma", "maestria", [["auto", "Automático pela classe"], ["1", "Ativada"], ["0", "Desativada"]], profile.maestria == null ? "auto" : profile.maestria ? "1" : "0");
-    addField("Ataques por ação Atacar", "ataquesPorAcao", "number", profile.ataquesPorAcao || 1);
+    addField("Ataques por ação (vazio = automático pela ficha)", "ataquesPorAcao", "number", profile.ataquesPorAcao === "auto" || !profile.ataquesPorAcao ? "" : profile.ataquesPorAcao);
     var note = document.createElement("p");
     note.style.cssText = "grid-column:1/-1;margin:0;color:#aeb5c0;font-size:11px;line-height:1.4;";
     note.textContent = "As ações usam a área iluminada/visível ao redor do personagem e respeitam paredes e linha de visão. Ataque faz uma rolagem para cada criatura visível no alcance.";
@@ -173,7 +173,7 @@ function configurePlayerActionProfile(player) {
       profile.armorId = String(inputs.armorId.value || "");
       profile.shield = inputs.shield.value === "1";
       profile.maestria = inputs.maestria.value === "auto" ? null : inputs.maestria.value === "1";
-      profile.ataquesPorAcao = Math.max(1, Math.min(4, Math.round(Number(inputs.ataquesPorAcao.value) || 1)));
+      profile.ataquesPorAcao = String(inputs.ataquesPorAcao.value || "").trim() === "" ? "auto" : Math.max(1, Math.min(4, Math.round(Number(inputs.ataquesPorAcao.value) || 1)));
       profile.damageOverride = String(inputs.damageOverride.value || "").trim();
       if (profile.damageOverride && !rollDamageExpression(profile.damageOverride, false)) {
         appAlertMessage("msg014", "Informe um dano válido, como 1d8+3 ou 2d6.");

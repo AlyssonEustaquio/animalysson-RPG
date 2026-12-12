@@ -376,8 +376,9 @@ function atacarBase(att, alvo, atq, opts) {
       });
       var tipoBase = atq.dano && atq.dano[0] ? atq.dano[0].tipo : null;
       if (att.efeitos && att.efeitos.furia && atq.arma && !atq.distancia && atq.atributoMod === "FOR") {
-        partes.push({ valor: Math.max(2, 2 + Math.floor(((sa.nivel || 1) - 1) / 8)), tipo: tipoBase });
-        textoDano.push("+2 de Fúria");
+        var bonusFuria = (sa.nivel || 1) >= 16 ? 4 : (sa.nivel || 1) >= 9 ? 3 : 2;
+        partes.push({ valor: bonusFuria, tipo: tipoBase });
+        textoDano.push("+" + bonusFuria + " de Fúria");
       }
       if (sa.classe === "Ladino" && atq.arma && !att.eco.furtivo && (atq.acuidade || atq.distancia) && !(vant.modo === -1)) {
         if (eraVant || haviaVex || !eraVant && haviaAliado) {
