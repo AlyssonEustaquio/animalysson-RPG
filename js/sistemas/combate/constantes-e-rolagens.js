@@ -105,8 +105,8 @@ function norm(s) {
     return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   }
 function d(n) {
-    var v = 1 + Math.floor(Math.random() * n);
-    if (window.Dados3D) window.Dados3D.lancar(n, v);
+    var v = window.Dados3D ? window.Dados3D.rolar(n) : null;
+    if (v == null) v = 1 + Math.floor(Math.random() * n);
     return v;
   }
 function mod(score) {

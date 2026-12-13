@@ -1,9 +1,10 @@
 (function () {
   if (window.Dados3D) return;
   var PHI = (1 + Math.sqrt(5)) / 2;
-  var GRAV = 2600, REST = 0.5, MU = 0.38, DT = 1 / 240, ARRASTO = 10;
+  /* Física real: unidades em pixels, escala dada pelo tamanho real do dado (raio circunscrito ~14 mm). */
+  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.75, MU = 0.3, RODA = 0.3, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 1;
   var MAX_DICE = 26;
-  var cv = null, cx = null, dice = [], raf = null, last = 0, W = 0, H = 0, dpr = 1;
+  var cv = null, cx = null, dice = [], posAtivas = [], raf = null, last = 0, W = 0, H = 0, dpr = 1;
   var fila = [], atual = null, lote = [], loteAgendado = false, previstos = [], aguardando = [], origemFn = null, lancadorId = null, flushTimer = null;
   var shapes = {};
   var LIGHT = [-0.35, -0.5, 0.8];
@@ -36,7 +37,12 @@
     return qnorm([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k]);
   }
   function dot4(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; }
-  function qrandom() { return qnorm([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]); }
+  function gauss() {
+    var u = 1 - Math.random(), v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  /* Orientação uniforme: componentes gaussianas normalizadas (sortear num cubo favorecia as diagonais). */
+  function qrandom() { return qnorm([gauss(), gauss(), gauss(), gauss()]); }
 
   function buildShape(verts, strings, pairs, fontSize) {
     var maxLen = 0;
@@ -127,8 +133,21 @@
     }
     s.inR = 9;
     s.faces.forEach(function (f) { s.inR = Math.min(s.inR, dot(f.n, f.c)); });
+    s.I = inercia(s);
     shapes[kind] = s;
     return s;
+  }
+
+  /* Momento de inércia (massa 1, raio circunscrito 1) do sólido, por amostragem determinística do volume. */
+  function inercia(s) {
+    var seed = 12345, soma = 0, n = 0;
+    function r() { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 * 2 - 1; }
+    for (var i = 0; i < 30000; i++) {
+      var x = [r(), r(), r()], dentro = true;
+      for (var k = 0; k < s.faces.length; k++) if (dot(s.faces[k].n, x) > dot(s.faces[k].n, s.faces[k].c)) { dentro = false; break; }
+      if (dentro) { soma += dot(x, x); n++; }
+    }
+    return (2 / 3) * soma / Math.max(1, n);
   }
 
   function ensure() {
@@ -155,7 +174,7 @@
   }
 
   function aleatorio3() {
-    return norm([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]);
+    return norm([gauss(), gauss(), gauss()]);
   }
 
   function girar(d, dt) {
@@ -169,56 +188,64 @@
 
   function simular(shape, R, s0) {
     var verts = shape.verts.map(function (v) { return mul(v, R); }), nv = verts.length;
-    var I = 0.4 * Math.pow(R * 0.62, 2);
+    var I = shape.I * R * R, g = GRAV_MS2 * R / DIE_M, vmin = 0.06 * R / DIE_M;
+    var planos = [[0, 0, 1, 0], [1, 0, 0, 2], [-1, 0, 0, -(W - 2)], [0, 1, 0, 2], [0, -1, 0, -(H - 2)]];
     var p = [s0.x, s0.y, s0.z], v = [s0.vx, s0.vy, s0.vz], q = s0.q.slice(), w = s0.w.slice();
-    var M = R * 0.9, out = [], quieto = 0, rs = new Array(nv), calmo = false;
-    for (var n = 0; n < 1440; n++) {
-      v[2] -= GRAV * DT;
+    var out = [], quieto = 0, calmo = false, rs = new Array(nv), PASSOS = 7680, i, pl, it;
+    for (var n = 0; n < PASSOS; n++) {
+      v[2] -= g * DT;
       p[0] += v[0] * DT; p[1] += v[1] * DT; p[2] += v[2] * DT;
       var hw = 0.5 * DT, dq = qmul([w[0] * hw, w[1] * hw, w[2] * hw, 0], q);
       q = qnorm([q[0] + dq[0], q[1] + dq[1], q[2] + dq[2], q[3] + dq[3]]);
-      for (var i = 0; i < nv; i++) rs[i] = rot(q, verts[i]);
-      var noChao = false;
-      for (var it = 0; it < 4; it++) {
-        for (i = 0; i < nv; i++) {
+      for (i = 0; i < nv; i++) rs[i] = rot(q, verts[i]);
+      var contato = false;
+      var inicio = Math.floor(Math.random() * nv);
+      for (it = 0; it < 4; it++) {
+        for (var kv = 0; kv < nv; kv++) {
+          i = (kv + inicio) % nv;
           var r = rs[i];
-          if (p[2] + r[2] > 0) continue;
-          noChao = true;
-          var vz = v[2] + w[0] * r[1] - w[1] * r[0];
-          if (vz >= 0) continue;
-          var e = vz < -240 ? REST : 0;
-          var j = -(1 + e) * vz / (1 + (r[0] * r[0] + r[1] * r[1]) / I);
-          v[2] += j;
-          w[0] += r[1] * j / I;
-          w[1] -= r[0] * j / I;
-          var cx0 = v[0] + w[1] * r[2] - w[2] * r[1], cy0 = v[1] + w[2] * r[0] - w[0] * r[2];
-          var sp = Math.hypot(cx0, cy0);
-          if (sp > 1e-3) {
-            var tx = cx0 / sp, ty = cy0 / sp, rt = cross(r, [tx, ty, 0]);
-            var jt = Math.min(sp / (1 + dot(rt, rt) / I), MU * j);
-            v[0] -= tx * jt; v[1] -= ty * jt;
-            var tq = cross(r, [-tx * jt, -ty * jt, 0]);
-            w[0] += tq[0] / I; w[1] += tq[1] / I; w[2] += tq[2] / I;
+          for (pl = 0; pl < 5; pl++) {
+            var P = planos[pl], nx = P[0], ny = P[1], nz = P[2];
+            if (nx * (p[0] + r[0]) + ny * (p[1] + r[1]) + nz * (p[2] + r[2]) - P[3] > 0) continue;
+            if (pl === 0) contato = true;
+            var vr0 = v[0] + w[1] * r[2] - w[2] * r[1], vr1 = v[1] + w[2] * r[0] - w[0] * r[2], vr2 = v[2] + w[0] * r[1] - w[1] * r[0];
+            var vn = vr0 * nx + vr1 * ny + vr2 * nz;
+            if (vn >= 0) continue;
+            var a0 = r[1] * nz - r[2] * ny, a1 = r[2] * nx - r[0] * nz, a2 = r[0] * ny - r[1] * nx;
+            var e = vn < -vmin ? REST : 0;
+            var j = -(1 + e) * vn / (1 + (a0 * a0 + a1 * a1 + a2 * a2) / I);
+            v[0] += nx * j; v[1] += ny * j; v[2] += nz * j;
+            w[0] += a0 * j / I; w[1] += a1 * j / I; w[2] += a2 * j / I;
+            vr0 = v[0] + w[1] * r[2] - w[2] * r[1]; vr1 = v[1] + w[2] * r[0] - w[0] * r[2]; vr2 = v[2] + w[0] * r[1] - w[1] * r[0];
+            var vn2 = vr0 * nx + vr1 * ny + vr2 * nz;
+            var t0 = vr0 - vn2 * nx, t1 = vr1 - vn2 * ny, t2 = vr2 - vn2 * nz, sp = Math.hypot(t0, t1, t2);
+            if (sp > 1e-3) {
+              t0 /= sp; t1 /= sp; t2 /= sp;
+              var b0 = r[1] * t2 - r[2] * t1, b1 = r[2] * t0 - r[0] * t2, b2 = r[0] * t1 - r[1] * t0;
+              var jt = Math.min(sp / (1 + (b0 * b0 + b1 * b1 + b2 * b2) / I), MU * j);
+              v[0] -= t0 * jt; v[1] -= t1 * jt; v[2] -= t2 * jt;
+              w[0] -= b0 * jt / I; w[1] -= b1 * jt / I; w[2] -= b2 * jt / I;
+            }
           }
         }
       }
-      var minZ = 0;
-      for (i = 0; i < nv; i++) minZ = Math.min(minZ, p[2] + rs[i][2]);
-      if (minZ < 0) p[2] -= minZ;
-      if (noChao && ARRASTO) { var gd = Math.exp(-ARRASTO * DT); v[0] *= gd; v[1] *= gd; }
-      var dm = Math.exp(-0.3 * DT);
+      for (pl = 0; pl < 5; pl++) {
+        var Q = planos[pl], menor = 0;
+        for (i = 0; i < nv; i++) {
+          var dd = Q[0] * (p[0] + rs[i][0]) + Q[1] * (p[1] + rs[i][1]) + Q[2] * (p[2] + rs[i][2]) - Q[3];
+          if (dd < menor) menor = dd;
+        }
+        if (menor < 0) { p[0] -= Q[0] * menor; p[1] -= Q[1] * menor; p[2] -= Q[2] * menor; }
+      }
+      var dm = Math.exp(-(contato ? RODA : 0.3) * DT);
       w[0] *= dm; w[1] *= dm; w[2] *= dm;
-      if (p[0] < M) { p[0] = M; if (v[0] < 0) v[0] *= -0.5; }
-      if (p[0] > W - M) { p[0] = W - M; if (v[0] > 0) v[0] *= -0.5; }
-      if (p[1] < M) { p[1] = M; if (v[1] < 0) v[1] *= -0.5; }
-      if (p[1] > H - M) { p[1] = H - M; if (v[1] > 0) v[1] *= -0.5; }
-      if (n % 2 === 1) out.push(p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
-      if (Math.hypot(v[0], v[1], v[2]) < 30 && Math.hypot(w[0], w[1], w[2]) < 1.5) {
+      if (n % GRAVA === GRAVA - 1) out.push(p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
+      if (Math.hypot(v[0], v[1], v[2]) < 40 && Math.hypot(w[0], w[1], w[2]) < 1.5) {
         quieto += DT;
         if (quieto > 0.25) { calmo = true; break; }
       } else quieto = 0;
     }
-    return { data: Float32Array.from(out), n: out.length / 7, dt: 2 * DT, rest: calmo, q: q };
+    return { data: Float32Array.from(out), n: out.length / 7, dt: GRAVA * DT, rest: calmo, q: q };
   }
 
   function topo(shape, q) {
@@ -230,81 +257,57 @@
     return { idx: best, plano: bz > 0.985 };
   }
 
-  function lancarFisico(d, geraInicio, evitar) {
-    var alt = null, ult = null, achou = null;
-    for (var k = 0; k < 120 && !achou; k++) {
+  function rotuloTopo(shape, q) {
+    var tp = topo(shape, q);
+    var lab = shape.vlabels ? shape.vlabels[tp.idx] : shape.faces[tp.idx].label;
+    return String(lab).replace(".", "");
+  }
+
+  function valorDoRotulo(kind, lab) {
+    if (kind === "tens") return lab === "00" ? 0 : parseInt(lab, 10);
+    if (kind === "units") return parseInt(lab, 10);
+    if (kind === 10) return lab === "0" ? 10 : parseInt(lab, 10);
+    return parseInt(lab, 10);
+  }
+
+  function posicoesOcupadas(d) {
+    var agora = Date.now();
+    posAtivas = posAtivas.filter(function (e) { return e.ate > agora && e.d !== d; });
+    return posAtivas;
+  }
+
+  /* Joga o dado de verdade: nada é forçado. O dado cai, quica, rola e para; a face voltada para cima é o resultado.
+     A única escolha é a posição de repouso (tenta evitar parar em cima de outro dado, sem olhar a face). */
+  function lancarFisico(d, geraInicio) {
+    var melhor = null, melhorDist = -1, outros = posicoesOcupadas(d);
+    for (var k = 0; k < 14; k++) {
       var r = simular(d.shape, d.R, geraInicio());
-      ult = r;
-      if (!r.rest) continue;
-      var tp = topo(d.shape, r.q);
-      if (!tp.plano) continue;
-      var o = (r.n - 1) * 7, fx = r.data[o], fy = r.data[o + 1];
-      if (evitar.some(function (e) { return Math.hypot(e.x - fx, e.y - fy) < d.R * 2.1; })) continue;
-      if (tp.idx === d.alvo) achou = r;
-      else if (!alt) alt = { r: r, idx: tp.idx };
+      var o = (r.n - 1) * 7, fx = r.data[o], fy = r.data[o + 1], dm = 1e9;
+      for (var m = 0; m < outros.length; m++) dm = Math.min(dm, Math.hypot(outros[m].x - fx, outros[m].y - fy));
+      if (dm > melhorDist) { melhorDist = dm; melhor = r; }
+      if (dm >= d.R * 2.1) break;
     }
-    if (!achou) {
-      var base = alt ? alt.r : ult, idx = alt ? alt.idx : topo(d.shape, ult.q).idx;
-      if (d.shape.vlabels) {
-        d.vl = d.shape.vlabels.slice();
-        var vt = d.vl[idx]; d.vl[idx] = d.vl[d.alvo]; d.vl[d.alvo] = vt;
-      } else {
-        d.fl = d.shape.faces.map(function (f) { return f.label; });
-        var ft = d.fl[idx]; d.fl[idx] = d.fl[d.alvo]; d.fl[d.alvo] = ft;
-      }
-      achou = base;
-    }
-    var f = (achou.n - 1) * 7;
-    evitar.push({ x: achou.data[f], y: achou.data[f + 1] });
-    d.traj = achou;
-    achou.pouso = achaPouso(achou);
+    d.traj = melhor;
+    var f = (melhor.n - 1) * 7;
+    posAtivas.push({ x: melhor.data[f], y: melhor.data[f + 1], ate: Date.now() + 12000, d: d });
+    return rotuloTopo(d.shape, melhor.q);
   }
 
-  /* Quicada leve: só visual (altura extra), não mexe na orientação nem no resultado do dado. */
-  function achaPouso(tr) {
-    var D = tr.data;
-    for (var k = 1; k < tr.n - 1; k++) {
-      var z = D[k * 7 + 2];
-      if (z <= D[(k - 1) * 7 + 2] && z <= D[(k + 1) * 7 + 2]) return k;
-    }
-    return -1;
-  }
+  function raioDoDado() { return Math.max(20, Math.min(40, Math.min(W, H) * 0.055)); }
 
-  function quicada(d, pos) {
-    var tr = d.traj;
-    if (!tr || tr.pouso == null || tr.pouso < 0) return 0;
-    var t = (pos - tr.pouso) * tr.dt;
-    if (t <= 0) return 0;
-    var T = [0.28, 0.18, 0.11], H = [1, 0.4, 0.15];
-    var total = T[0] + T[1] + T[2], sobra = (tr.n - 1 - tr.pouso) * tr.dt - 0.1;
-    var esc = Math.max(0, Math.min(1, sobra / total));
-    if (!esc) return 0;
-    var A = d.R * 2 * Math.sqrt(esc);
-    for (var k = 0; k < 3; k++) {
-      var dur = T[k] * esc;
-      if (t < dur) { var sx = t / dur; return A * H[k] * 4 * sx * (1 - sx); }
-      t -= dur;
-    }
-    return 0;
-  }
-
-  function spawn(kind, value, atraso) {
+  function spawn(kind, atraso) {
     var shape = getShape(kind);
-    var label = String(value);
-    var fi = 0;
-    if (shape.vlabels) fi = Math.max(0, Math.min(3, Number(value) - 1));
-    else for (var i = 0; i < shape.faces.length; i++) if (shape.faces[i].label.replace(".", "") === label) { fi = i; break; }
-    var R = Math.max(20, Math.min(40, Math.min(W, H) * 0.055));
+    var R = raioDoDado();
     var nd = {
-      kind: kind, shape: shape, R: R, x: W / 2, y: H / 2, h: 0, alvo: fi, fl: null, vl: null, traj: null,
+      kind: kind, shape: shape, R: R, x: W / 2, y: H / 2, h: 0, fl: null, vl: null, traj: null, prev: null,
       q: qrandom(), w: [0, 0, 0], alpha: 1, color: COLORS[kind === "units" ? 10 : kind], fase: "voo",
-      t0: Date.now() + atraso * 1000, tl: 0, fimEm: 0, fimT: 0, rate: 1, linger: 1, st: 0, swt: 0, ph: rnd(0, Math.PI * 2), dir: 1, etapa: null
+      t0: Date.now() + atraso * 1000, tl: 0, fimEm: 0, fimT: 0, rate: ESCALA_TEMPO, linger: 1, st: 0, swt: 0, ph: rnd(0, Math.PI * 2), dir: 1, etapa: null
     };
     dice.push(nd);
     return nd;
   }
 
-  function inicioLivre(d, orig, evitarOrig) {
+  function inicioLivre(d, orig) {
     var R = d.R, x, y, tx, ty;
     if (orig) {
       x = orig.x + rnd(-8, 8);
@@ -317,14 +320,14 @@
       tx = rnd(W * 0.15, W * 0.85);
       ty = rnd(H * 0.2, H * 0.6);
     }
-    var dx = tx - x, dy = ty - y, dist = Math.hypot(dx, dy) || 1, sp = rnd(1100, 2000);
-    return { x: x, y: y, z: R * 1.3 + 90, vx: dx / dist * sp, vy: dy / dist * sp, vz: rnd(450, 950), q: qrandom(), w: mul(aleatorio3(), rnd(12, 30)) };
+    var U = R / DIE_M, dx = tx - x, dy = ty - y, dist = Math.hypot(dx, dy) || 1, sp = rnd(1.0, 2.4) * U;
+    return { x: x, y: y, z: rnd(0.04, 0.08) * U, vx: dx / dist * sp, vy: dy / dist * sp, vz: rnd(0.4, 1.2) * U, q: qrandom(), w: mul(aleatorio3(), rnd(10, 28)) };
   }
 
   function inicioCopo(d) {
     var tx = Math.min(W * 0.92, Math.max(W * 0.08, d.x + d.dir * rnd(0.3, 0.65) * W)), ty = rnd(H * 0.12, H * 0.5);
-    var dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy) || 1, sp = rnd(1100, 1900);
-    return { x: d.x, y: d.y, z: d.h + d.shape.inR * d.R, vx: dx / dist * sp, vy: dy / dist * sp, vz: rnd(250, 600), q: d.q.slice(), w: mul(aleatorio3(), rnd(15, 32)) };
+    var U = d.R / DIE_M, dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy) || 1, sp = rnd(0.9, 2.0) * U;
+    return { x: d.x, y: d.y, z: d.h + d.shape.inR * d.R, vx: dx / dist * sp, vy: dy / dist * sp, vz: rnd(0.3, 1.0) * U, q: d.q.slice(), w: mul(aleatorio3(), rnd(12, 30)) };
   }
 
   function ancoraBaixo(d) {
@@ -362,7 +365,8 @@
   }
 
   function lancarDoCopo(d) {
-    lancarFisico(d, function () { return inicioCopo(d); }, []);
+    var lab = lancarFisico(d, function () { return inicioCopo(d); });
+    if (d.prev) d.prev.value = valorDoRotulo(d.kind, lab);
     var agora = Date.now(), dur = (d.traj.n - 1) * d.traj.dt, resta = Math.max(0.4, (d.fimEm - agora) / 1000);
     d.rate = Math.min(1.3, Math.max(0.75, dur / resta));
     d.fase = "voo";
@@ -375,7 +379,7 @@
     var a = i * 7, b = Math.min(d.traj.n - 1, i + 1) * 7, D = d.traj.data;
     d.x = D[a] + (D[b] - D[a]) * f;
     d.y = D[a + 1] + (D[b + 1] - D[a + 1]) * f;
-    d.h = Math.max(0, D[a + 2] + (D[b + 2] - D[a + 2]) * f - d.shape.inR * d.R) + quicada(d, i + f);
+    d.h = Math.max(0, D[a + 2] + (D[b + 2] - D[a + 2]) * f - d.shape.inR * d.R);
     d.q = qnlerp([D[a + 3], D[a + 4], D[a + 5], D[a + 6]], [D[b + 3], D[b + 4], D[b + 5], D[b + 6]], f);
   }
 
@@ -490,12 +494,13 @@
       dice.splice(velho, 1);
     }
     atual.objs = [];
-    var evitar = [];
     atual.dados.forEach(function (dd, i) {
-      var d = spawn(dd.kind, dd.value, i * 0.07);
+      var d = spawn(dd.kind, i * 0.07);
       d.etapa = atual;
       atual.objs.push(d);
       if (atual.agitar) {
+        d.prev = dd.prev || null;
+        if (d.prev) d.prev.obj = d;
         d.fase = "agitar";
         d.fimEm = d.t0 + atual.agitar;
         d.shakeStart = now;
@@ -507,9 +512,9 @@
         var sondas = [0, 1, 2].map(function () { var r = simular(d.shape, d.R, inicioCopo(d)); return (r.n - 1) * r.dt; }).sort();
         d.shakeEnd = Math.max(now + 150, d.fimEm - sondas[1] * 1000 - 300);
       } else {
-        lancarFisico(d, function () { return inicioLivre(d, atual.orig); }, evitar);
+        d.traj = dd.traj;
         d.tl = d.t0;
-        d.fimEm = d.t0 + (d.traj.n - 1) * d.traj.dt * 1000;
+        d.fimEm = d.t0 + (d.traj.n - 1) * d.traj.dt * 1000 / d.rate;
         aplicarFrame(d, 0, 0);
       }
     });
@@ -546,11 +551,7 @@
         etapa = { sides: r.sides, chave: chave, orig: r.orig, agitar: r.agitar || 0, dados: [] };
         fila.push(etapa);
       }
-      if (r.sides === 100) {
-        var tens = r.value >= 100 || r.value < 10 ? "00" : String(Math.floor(r.value / 10) * 10);
-        etapa.dados.push({ kind: "tens", value: tens });
-        etapa.dados.push({ kind: "units", value: String(r.value % 10) });
-      } else etapa.dados.push({ kind: r.sides, value: r.sides === 10 && r.value === 10 ? "0" : String(r.value) });
+      r.dados.forEach(function (dd) { etapa.dados.push(dd); });
     });
     if (!atual) iniciarEtapa();
     if (!ocupado()) agendarFlush();
@@ -584,44 +585,69 @@
     }
   }
 
-  function enfileirar(sides, value, agitar) {
-    ensure();
-    var orig = null;
-    if (!agitar && origemFn && lancadorId != null) {
-      try { orig = origemFn(lancadorId) || null; } catch (e) { orig = null; }
-    }
-    lote.push({ sides: sides, value: value, orig: orig, lanc: agitar ? null : lancadorId, agitar: agitar || 0 });
-    if (!loteAgendado) {
-      loteAgendado = true;
-      Promise.resolve().then(fecharLote);
+  var LADOS = [4, 6, 8, 10, 12, 20, 100];
+
+  /* Lança os dados na simulação física AGORA e devolve o valor que ficou para cima. A animação toca depois. */
+  function jogar(sides, agitar, prev) {
+    try {
+      if (reduzido()) return null;
+      sides = Number(sides);
+      if (LADOS.indexOf(sides) < 0 || (agitar && sides === 100)) return null;
+      ensure();
+      if (!(W > 0 && H > 0)) return null;
+      var orig = null;
+      if (!agitar && origemFn && lancadorId != null) {
+        try { orig = origemFn(lancadorId) || null; } catch (e) { orig = null; }
+      }
+      var dados = [], valor = null;
+      if (agitar) dados.push({ kind: sides, prev: prev || null });
+      else {
+        var partes = (sides === 100 ? ["tens", "units"] : [sides]).map(function (kind) {
+          var o = { kind: kind, shape: getShape(kind), R: raioDoDado() };
+          var lab = lancarFisico(o, function () { return inicioLivre(o, orig); });
+          dados.push({ kind: kind, traj: o.traj });
+          return valorDoRotulo(kind, lab);
+        });
+        valor = sides === 100 ? (partes[0] + partes[1] || 100) : partes[0];
+      }
+      lote.push({ sides: sides, value: valor, orig: orig, lanc: agitar ? null : lancadorId, agitar: agitar || 0, dados: dados });
+      if (!loteAgendado) {
+        loteAgendado = true;
+        Promise.resolve().then(fecharLote);
+      }
+      return agitar ? true : valor;
+    } catch (e) {
+      return null;
     }
   }
 
-  function lancar(sides, value) {
-    try {
-      if (reduzido()) return;
-      sides = Number(sides);
-      value = Number(value);
-      if (!isFinite(sides) || !isFinite(value) || [4, 6, 8, 10, 12, 20, 100].indexOf(sides) < 0) return;
-      enfileirar(sides, value, 0);
-    } catch (e) {
-    }
+  function rolar(sides) {
+    var v = jogar(sides, 0);
+    return typeof v === "number" ? v : null;
+  }
+
+  function lancar(sides) {
+    return rolar(sides);
   }
 
   function prever(sides, ms) {
-    var value = 1 + Math.floor(Math.random() * sides);
+    sides = Number(sides);
+    var entrada = { sides: sides, value: null, t: Date.now(), obj: null };
     previstos = previstos.filter(function (p) { return p.sides !== sides && Date.now() - p.t < 20000; });
-    previstos.push({ sides: sides, value: value, t: Date.now() });
-    try {
-      if (!reduzido() && Number(ms) > 0 && [4, 6, 8, 10, 12, 20, 100].indexOf(sides) >= 0) enfileirar(sides, value, Number(ms));
-    } catch (e) {
-    }
-    return value;
+    previstos.push(entrada);
+    if (!(Number(ms) > 0 && jogar(sides, Number(ms), entrada))) entrada.value = 1 + Math.floor(Math.random() * sides);
+    return entrada.value;
   }
 
   function consumir(sides) {
     for (var i = 0; i < previstos.length; i++) {
-      if (previstos[i].sides === sides) return previstos.splice(i, 1)[0].value;
+      if (previstos[i].sides !== sides) continue;
+      var p = previstos[i];
+      if (p.value == null && p.obj && p.obj.fase === "agitar") {
+        try { lancarDoCopo(p.obj); } catch (e) { }
+      }
+      previstos.splice(i, 1);
+      return p.value;
     }
     return null;
   }
@@ -633,6 +659,7 @@
 
   window.Dados3D = {
     lancar: lancar,
+    rolar: rolar,
     prever: prever,
     consumir: consumir,
     ocupado: ocupado,
@@ -641,4 +668,39 @@
     lancadorAtual: function () { return lancadorId; },
     provedorOrigem: function (fn) { origemFn = typeof fn === "function" ? fn : null; }
   };
+})();
+
+/* Segura-visual: enquanto os dados rolam e o golpe é animado, a tela continua mostrando
+   o PV / estado de morte de ANTES do dano. O dano real já foi calculado, mas só aparece
+   depois que os dados param e a animação do ataque termina (liberar). */
+(function () {
+  if (window.VisualCombate) return;
+  var presos = {}, pendentes = [], timer = null, TEMPO_MAX = 20000;
+  function chave(t) { return t && t.id != null ? String(t.id) : t && t.nome; }
+  function ativo() { return Object.keys(presos).length > 0; }
+  function segurar(t) {
+    try {
+      if (!t || !window.Dados3D || !window.Dados3D.ocupado()) return;
+      var k = chave(t);
+      if (k == null || presos[k]) return;
+      presos[k] = { hp: t.hp, hpTemp: t.hpTemp, morto: t.morto };
+      if (!timer) timer = window.setTimeout(liberar, TEMPO_MAX);
+    } catch (e) { }
+  }
+  function ver(t) {
+    var k = chave(t);
+    return k != null && presos[k] ? presos[k] : null;
+  }
+  function depois(fn) {
+    if (pendentes.indexOf(fn) < 0) pendentes.push(fn);
+  }
+  function liberar() {
+    if (timer) { window.clearTimeout(timer); timer = null; }
+    var tinha = ativo(), fila = pendentes;
+    presos = {};
+    pendentes = [];
+    if (!tinha && !fila.length) return;
+    fila.forEach(function (fn) { try { fn(); } catch (e) { } });
+  }
+  window.VisualCombate = { segurar: segurar, ver: ver, ativo: ativo, depois: depois, liberar: liberar };
 })();

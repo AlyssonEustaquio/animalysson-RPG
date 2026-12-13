@@ -2,8 +2,8 @@ function rolarDado(faces) {
   const n = Math.max(2, +faces || 20);
   const previsto = window.Dados3D && window.Dados3D.consumir ? window.Dados3D.consumir(n) : null;
   if (previsto != null) return previsto;
-  const v = 1 + Math.floor(Math.random() * n);
-  if (window.Dados3D) window.Dados3D.lancar(n, v);
+  let v = window.Dados3D && window.Dados3D.rolar ? window.Dados3D.rolar(n) : null;
+  if (v == null) v = 1 + Math.floor(Math.random() * n);
   return v;
 }
 function postarRolagem(titulo, linhas, botoes) {

@@ -60,8 +60,8 @@ function bgSk() {
 function roll6() {
   const r = () => {
     const d = [1, 2, 3, 4].map(() => {
-    const v = 1 + Math.floor(Math.random() * 6);
-    if (window.Dados3D) window.Dados3D.lancar(6, v);
+    let v = window.Dados3D && window.Dados3D.rolar ? window.Dados3D.rolar(6) : null;
+    if (v == null) v = 1 + Math.floor(Math.random() * 6);
     return v;
   }).sort((x, y) => x - y);
     return d[1] + d[2] + d[3];

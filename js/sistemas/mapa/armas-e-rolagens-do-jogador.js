@@ -129,8 +129,8 @@ function rollDie(sides) {
     var n = Math.max(2, Number(sides) || 20);
     var previsto = window.Dados3D ? window.Dados3D.consumir(n) : null;
     if (previsto != null) return previsto;
-    var v = 1 + Math.floor(Math.random() * n);
-    if (window.Dados3D) window.Dados3D.lancar(n, v);
+    var v = window.Dados3D ? window.Dados3D.rolar(n) : null;
+    if (v == null) v = 1 + Math.floor(Math.random() * n);
     return v;
   }
 function rollCheck(bonus) {
