@@ -254,6 +254,33 @@
     var f = (achou.n - 1) * 7;
     evitar.push({ x: achou.data[f], y: achou.data[f + 1] });
     d.traj = achou;
+    achou.pouso = achaPouso(achou);
+  }
+
+  /* Quicada leve: só visual (altura extra), não mexe na orientação nem no resultado do dado. */
+  function achaPouso(tr) {
+    var D = tr.data;
+    for (var k = 1; k < tr.n - 1; k++) {
+      var z = D[k * 7 + 2];
+      if (z <= D[(k - 1) * 7 + 2] && z <= D[(k + 1) * 7 + 2]) return k;
+    }
+    return -1;
+  }
+
+  function quicada(d, pos) {
+    var tr = d.traj;
+    if (!tr || tr.pouso == null || tr.pouso < 0) return 0;
+    var t = (pos - tr.pouso) * tr.dt;
+    if (t <= 0) return 0;
+    var T1 = 0.2, T2 = 0.13, sobra = (tr.n - 1 - tr.pouso) * tr.dt - 0.12;
+    var esc = Math.max(0, Math.min(1, sobra / (T1 + T2)));
+    if (!esc) return 0;
+    T1 *= esc; T2 *= esc;
+    var A = d.R * 0.85 * esc, sx;
+    if (t < T1) { sx = t / T1; return A * 4 * sx * (1 - sx); }
+    t -= T1;
+    if (t < T2) { sx = t / T2; return A * 0.38 * 4 * sx * (1 - sx); }
+    return 0;
   }
 
   function spawn(kind, value, atraso) {
@@ -343,7 +370,7 @@
     var a = i * 7, b = Math.min(d.traj.n - 1, i + 1) * 7, D = d.traj.data;
     d.x = D[a] + (D[b] - D[a]) * f;
     d.y = D[a + 1] + (D[b + 1] - D[a + 1]) * f;
-    d.h = Math.max(0, D[a + 2] + (D[b + 2] - D[a + 2]) * f - d.shape.inR * d.R);
+    d.h = Math.max(0, D[a + 2] + (D[b + 2] - D[a + 2]) * f - d.shape.inR * d.R) + quicada(d, i + f);
     d.q = qnlerp([D[a + 3], D[a + 4], D[a + 5], D[a + 6]], [D[b + 3], D[b + 4], D[b + 5], D[b + 6]], f);
   }
 
@@ -609,4 +636,39 @@
     lancadorAtual: function () { return lancadorId; },
     provedorOrigem: function (fn) { origemFn = typeof fn === "function" ? fn : null; }
   };
+})();
+
+/* Segura-visual: enquanto os dados rolam e o golpe é animado, a tela continua mostrando
+   o PV / estado de morte de ANTES do dano. O dano real já foi calculado, mas só aparece
+   depois que os dados param e a animação do ataque termina (liberar). */
+(function () {
+  if (window.VisualCombate) return;
+  var presos = {}, pendentes = [], timer = null, TEMPO_MAX = 20000;
+  function chave(t) { return t && t.id != null ? String(t.id) : t && t.nome; }
+  function ativo() { return Object.keys(presos).length > 0; }
+  function segurar(t) {
+    try {
+      if (!t || !window.Dados3D || !window.Dados3D.ocupado()) return;
+      var k = chave(t);
+      if (k == null || presos[k]) return;
+      presos[k] = { hp: t.hp, hpTemp: t.hpTemp, morto: t.morto };
+      if (!timer) timer = window.setTimeout(liberar, TEMPO_MAX);
+    } catch (e) { }
+  }
+  function ver(t) {
+    var k = chave(t);
+    return k != null && presos[k] ? presos[k] : null;
+  }
+  function depois(fn) {
+    if (pendentes.indexOf(fn) < 0) pendentes.push(fn);
+  }
+  function liberar() {
+    if (timer) { window.clearTimeout(timer); timer = null; }
+    var tinha = ativo(), fila = pendentes;
+    presos = {};
+    pendentes = [];
+    if (!tinha && !fila.length) return;
+    fila.forEach(function (fn) { try { fn(); } catch (e) { } });
+  }
+  window.VisualCombate = { segurar: segurar, ver: ver, ativo: ativo, depois: depois, liberar: liberar };
 })();
