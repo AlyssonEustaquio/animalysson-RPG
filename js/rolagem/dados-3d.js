@@ -1,7 +1,7 @@
 (function () {
   if (window.Dados3D) return;
   var PHI = (1 + Math.sqrt(5)) / 2;
-  var GRAV = 2600, REST = 0.5, MU = 0.38, DT = 1 / 240;
+  var GRAV = 2600, REST = 0.5, MU = 0.38, DT = 1 / 240, ARRASTO = 10;
   var MAX_DICE = 26;
   var cv = null, cx = null, dice = [], raf = null, last = 0, W = 0, H = 0, dpr = 1;
   var fila = [], atual = null, lote = [], loteAgendado = false, previstos = [], aguardando = [], origemFn = null, lancadorId = null, flushTimer = null;
@@ -178,10 +178,12 @@
       var hw = 0.5 * DT, dq = qmul([w[0] * hw, w[1] * hw, w[2] * hw, 0], q);
       q = qnorm([q[0] + dq[0], q[1] + dq[1], q[2] + dq[2], q[3] + dq[3]]);
       for (var i = 0; i < nv; i++) rs[i] = rot(q, verts[i]);
+      var noChao = false;
       for (var it = 0; it < 4; it++) {
         for (i = 0; i < nv; i++) {
           var r = rs[i];
           if (p[2] + r[2] > 0) continue;
+          noChao = true;
           var vz = v[2] + w[0] * r[1] - w[1] * r[0];
           if (vz >= 0) continue;
           var e = vz < -240 ? REST : 0;
@@ -203,6 +205,7 @@
       var minZ = 0;
       for (i = 0; i < nv; i++) minZ = Math.min(minZ, p[2] + rs[i][2]);
       if (minZ < 0) p[2] -= minZ;
+      if (noChao && ARRASTO) { var gd = Math.exp(-ARRASTO * DT); v[0] *= gd; v[1] *= gd; }
       var dm = Math.exp(-0.3 * DT);
       w[0] *= dm; w[1] *= dm; w[2] *= dm;
       if (p[0] < M) { p[0] = M; if (v[0] < 0) v[0] *= -0.5; }
@@ -272,14 +275,16 @@
     if (!tr || tr.pouso == null || tr.pouso < 0) return 0;
     var t = (pos - tr.pouso) * tr.dt;
     if (t <= 0) return 0;
-    var T1 = 0.2, T2 = 0.13, sobra = (tr.n - 1 - tr.pouso) * tr.dt - 0.12;
-    var esc = Math.max(0, Math.min(1, sobra / (T1 + T2)));
+    var T = [0.28, 0.18, 0.11], H = [1, 0.4, 0.15];
+    var total = T[0] + T[1] + T[2], sobra = (tr.n - 1 - tr.pouso) * tr.dt - 0.1;
+    var esc = Math.max(0, Math.min(1, sobra / total));
     if (!esc) return 0;
-    T1 *= esc; T2 *= esc;
-    var A = d.R * 0.85 * esc, sx;
-    if (t < T1) { sx = t / T1; return A * 4 * sx * (1 - sx); }
-    t -= T1;
-    if (t < T2) { sx = t / T2; return A * 0.38 * 4 * sx * (1 - sx); }
+    var A = d.R * 2 * Math.sqrt(esc);
+    for (var k = 0; k < 3; k++) {
+      var dur = T[k] * esc;
+      if (t < dur) { var sx = t / dur; return A * H[k] * 4 * sx * (1 - sx); }
+      t -= dur;
+    }
     return 0;
   }
 
@@ -636,39 +641,4 @@
     lancadorAtual: function () { return lancadorId; },
     provedorOrigem: function (fn) { origemFn = typeof fn === "function" ? fn : null; }
   };
-})();
-
-/* Segura-visual: enquanto os dados rolam e o golpe é animado, a tela continua mostrando
-   o PV / estado de morte de ANTES do dano. O dano real já foi calculado, mas só aparece
-   depois que os dados param e a animação do ataque termina (liberar). */
-(function () {
-  if (window.VisualCombate) return;
-  var presos = {}, pendentes = [], timer = null, TEMPO_MAX = 20000;
-  function chave(t) { return t && t.id != null ? String(t.id) : t && t.nome; }
-  function ativo() { return Object.keys(presos).length > 0; }
-  function segurar(t) {
-    try {
-      if (!t || !window.Dados3D || !window.Dados3D.ocupado()) return;
-      var k = chave(t);
-      if (k == null || presos[k]) return;
-      presos[k] = { hp: t.hp, hpTemp: t.hpTemp, morto: t.morto };
-      if (!timer) timer = window.setTimeout(liberar, TEMPO_MAX);
-    } catch (e) { }
-  }
-  function ver(t) {
-    var k = chave(t);
-    return k != null && presos[k] ? presos[k] : null;
-  }
-  function depois(fn) {
-    if (pendentes.indexOf(fn) < 0) pendentes.push(fn);
-  }
-  function liberar() {
-    if (timer) { window.clearTimeout(timer); timer = null; }
-    var tinha = ativo(), fila = pendentes;
-    presos = {};
-    pendentes = [];
-    if (!tinha && !fila.length) return;
-    fila.forEach(function (fn) { try { fn(); } catch (e) { } });
-  }
-  window.VisualCombate = { segurar: segurar, ver: ver, ativo: ativo, depois: depois, liberar: liberar };
 })();
