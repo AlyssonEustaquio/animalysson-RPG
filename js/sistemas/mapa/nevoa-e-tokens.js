@@ -38,6 +38,19 @@ function drawFogAndLight(viewW, viewH) {
     // Removido somente o brilho radial desenhado sobre o token do jogador.
   }
 function drawToken(t, sel) {
+    var held = window.VisualCombate ? window.VisualCombate.ver(t) : null;
+    if (!held) return drawTokenReal(t, sel);
+    var real = { hp: t.hp, morto: t.morto };
+    t.hp = held.hp;
+    t.morto = held.morto;
+    try {
+      return drawTokenReal(t, sel);
+    } finally {
+      t.hp = real.hp;
+      t.morto = real.morto;
+    }
+  }
+function drawTokenReal(t, sel) {
     var sq = t.raio || 1;
     var c = isHexMap() ? worldTravelPos && t === currentPlayer() ? worldTravelPos : cellCenter(t.x, t.y) : keyMoveVis && t === currentPlayer() ? keyMoveVis : combatTokenAnim[t.id] ? combatTokenAnim[t.id] : cellCenter(t.x + (sq - 1) / 2, t.y + (sq - 1) / 2);
     var r = isHexMap() ? CELL * 0.31 * Math.max(1, Math.sqrt(sq)) : sq * CELL * 0.42;

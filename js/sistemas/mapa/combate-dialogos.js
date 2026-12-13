@@ -23,6 +23,11 @@ function combatClose(dlg) {
     if (dlg) closePortalDialog(dlg.overlay);
   }
 function combatRefreshUi() {
+    if (window.VisualCombate && window.VisualCombate.ativo()) {
+      window.VisualCombate.depois(combatRefreshUi);
+      draw();
+      return;
+    }
     combatHudSig = "";
     renderCombatHud();
     updateCombatPanelUi();

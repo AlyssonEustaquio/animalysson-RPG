@@ -6,6 +6,7 @@ var combatTokenAnim = {};
 var COMBAT_PAUSE_MS = 800;
 
 function combatSeqCancel() {
+    if (window.VisualCombate) window.VisualCombate.liberar();
     fxCancelar();
     fxLimparFila();
     combatSeqId += 1;

@@ -97,6 +97,7 @@ function derrotar(t, L) {
     }
 function aplicarDano(t, partes, ctx) {
       ctx = ctx || {};
+      if (global.VisualCombate) global.VisualCombate.segurar(t);
       var L = [], s = preparar(t), totalCausado = 0, detalhes = [];
       if (t.morto) return { linhas: [nomeDe(t) + " já está derrotado."], total: 0 };
       var restante = 0;

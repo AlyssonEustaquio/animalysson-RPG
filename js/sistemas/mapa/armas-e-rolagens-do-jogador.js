@@ -185,6 +185,7 @@ function visibleEdgesForPlayer(player, range) {
 function postRollChat(title, lines, buttons, done) {
     function run() {
       fxDrenar(function() {
+        if (window.VisualCombate) window.VisualCombate.liberar();
         window.ChatRolagens.postar(title, lines, buttons, done);
       });
     }

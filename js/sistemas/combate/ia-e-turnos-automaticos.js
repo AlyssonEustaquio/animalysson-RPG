@@ -239,7 +239,9 @@ C.resumoOrdem = function() {
       var s = est();
       return s.ordem.map(function(x, i) {
         var t = porId(x.id);
-        return { id: x.id, nome: t ? nomeDe(t) : "?", valor: x.valor, atual: i === s.turno && s.ativo, morto: !t || !!t.morto, caido: !!t && t.hp <= 0 && !t.morto, token: t };
+        var seg = t && global.VisualCombate ? global.VisualCombate.ver(t) : null;
+        var morto = seg ? !!seg.morto : !!t && !!t.morto, hpVis = seg ? seg.hp : t && t.hp;
+        return { id: x.id, nome: t ? nomeDe(t) : "?", valor: x.valor, atual: i === s.turno && s.ativo, morto: !t || morto, caido: !!t && hpVis <= 0 && !morto, token: t };
       });
     };
 return C;
