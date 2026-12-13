@@ -1,8 +1,15 @@
 (function () {
   if (window.Dados3D) return;
   var PHI = (1 + Math.sqrt(5)) / 2;
-  /* Física real: unidades em pixels, escala dada pelo tamanho real do dado (raio circunscrito ~14 mm). */
-  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.75, MU = 0.3, RODA = 0.3, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 1;
+  /* Física real (valores medidos/validados em literatura sobre dados):
+     - restituição 0,5 e atrito dinâmico 0,29 medidos para plástico impresso em MDF; dados de resina quicam um
+       pouco mais, então usamos 0,75 (impactos rápidos; cai a zero nos lentos, como na realidade) e 0,30;
+     - arremesso com giro de dezenas de rad/s e altura de queda de 10 a 40 cm;
+     - resistência do ar desprezível. Unidades em pixels, escala pelo tamanho real do dado (~14 mm). */
+  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.75, MU = 0.3, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 1;
+  /* Faixas sorteadas a cada arremesso: vel (m/s horizontal), altura (m), sobe (m/s para cima), giro (rad/s). */
+  var LANCE = { vel: [1.0, 2.6], altura: [0.15, 0.35], sobe: [0, 1.5], giro: [40, 140] };
+  var COPO = { vel: [0.8, 2.2], sobe: [0.8, 2.0], giro: [40, 140] };
   var MAX_DICE = 26;
   var cv = null, cx = null, dice = [], posAtivas = [], raf = null, last = 0, W = 0, H = 0, dpr = 1;
   var fila = [], atual = null, lote = [], loteAgendado = false, previstos = [], aguardando = [], origemFn = null, lancadorId = null, flushTimer = null;
@@ -188,47 +195,71 @@
 
   function simular(shape, R, s0) {
     var verts = shape.verts.map(function (v) { return mul(v, R); }), nv = verts.length;
-    var I = shape.I * R * R, g = GRAV_MS2 * R / DIE_M, vmin = 0.06 * R / DIE_M;
+    var I = shape.I * R * R, g = GRAV_MS2 * R / DIE_M, vmin = 0.06 * R / DIE_M, vfull = 0.7 * R / DIE_M;
+    var TANG = [[[1, 0, 0], [0, 1, 0]], [[0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1]], [[1, 0, 0], [0, 0, 1]], [[1, 0, 0], [0, 0, 1]]];
     var planos = [[0, 0, 1, 0], [1, 0, 0, 2], [-1, 0, 0, -(W - 2)], [0, 1, 0, 2], [0, -1, 0, -(H - 2)]];
     var p = [s0.x, s0.y, s0.z], v = [s0.vx, s0.vy, s0.vz], q = s0.q.slice(), w = s0.w.slice();
-    var out = [], quieto = 0, calmo = false, rs = new Array(nv), PASSOS = 7680, i, pl, it;
+    var out = [], quieto = 0, calmo = false, rs = new Array(nv), PASSOS = 7680, i, pl, it, memo = {};
     for (var n = 0; n < PASSOS; n++) {
       v[2] -= g * DT;
       p[0] += v[0] * DT; p[1] += v[1] * DT; p[2] += v[2] * DT;
       var hw = 0.5 * DT, dq = qmul([w[0] * hw, w[1] * hw, w[2] * hw, 0], q);
       q = qnorm([q[0] + dq[0], q[1] + dq[1], q[2] + dq[2], q[3] + dq[3]]);
       for (i = 0; i < nv; i++) rs[i] = rot(q, verts[i]);
-      var contato = false;
-      var inicio = Math.floor(Math.random() * nv);
-      for (it = 0; it < 4; it++) {
-        for (var kv = 0; kv < nv; kv++) {
-          i = (kv + inicio) % nv;
-          var r = rs[i];
-          for (pl = 0; pl < 5; pl++) {
-            var P = planos[pl], nx = P[0], ny = P[1], nz = P[2];
-            if (nx * (p[0] + r[0]) + ny * (p[1] + r[1]) + nz * (p[2] + r[2]) - P[3] > 0) continue;
-            if (pl === 0) contato = true;
-            var vr0 = v[0] + w[1] * r[2] - w[2] * r[1], vr1 = v[1] + w[2] * r[0] - w[0] * r[2], vr2 = v[2] + w[0] * r[1] - w[1] * r[0];
-            var vn = vr0 * nx + vr1 * ny + vr2 * nz;
-            if (vn >= 0) continue;
-            var a0 = r[1] * nz - r[2] * ny, a1 = r[2] * nx - r[0] * nz, a2 = r[0] * ny - r[1] * nx;
-            var e = vn < -vmin ? REST : 0;
-            var j = -(1 + e) * vn / (1 + (a0 * a0 + a1 * a1 + a2 * a2) / I);
-            v[0] += nx * j; v[1] += ny * j; v[2] += nz * j;
-            w[0] += a0 * j / I; w[1] += a1 * j / I; w[2] += a2 * j / I;
-            vr0 = v[0] + w[1] * r[2] - w[2] * r[1]; vr1 = v[1] + w[2] * r[0] - w[0] * r[2]; vr2 = v[2] + w[0] * r[1] - w[1] * r[0];
-            var vn2 = vr0 * nx + vr1 * ny + vr2 * nz;
-            var t0 = vr0 - vn2 * nx, t1 = vr1 - vn2 * ny, t2 = vr2 - vn2 * nz, sp = Math.hypot(t0, t1, t2);
-            if (sp > 1e-3) {
-              t0 /= sp; t1 /= sp; t2 /= sp;
-              var b0 = r[1] * t2 - r[2] * t1, b1 = r[2] * t0 - r[0] * t2, b2 = r[0] * t1 - r[1] * t0;
-              var jt = Math.min(sp / (1 + (b0 * b0 + b1 * b1 + b2 * b2) / I), MU * j);
-              v[0] -= t0 * jt; v[1] -= t1 * jt; v[2] -= t2 * jt;
-              w[0] -= b0 * jt / I; w[1] -= b1 * jt / I; w[2] -= b2 * jt / I;
-            }
+      /* Contatos vértice x plano. O quique é fixado UMA vez, pela velocidade de impacto (como Bullet/Box2D);
+         depois os impulsos acumulados (normal >= 0, atrito limitado por MU x normal) são resolvidos por iteração. */
+      var cs = [], contato = false;
+      for (i = 0; i < nv; i++) {
+        var r = rs[i];
+        for (pl = 0; pl < 5; pl++) {
+          var P = planos[pl];
+          if (P[0] * (p[0] + r[0]) + P[1] * (p[1] + r[1]) + P[2] * (p[2] + r[2]) - P[3] > 0) continue;
+          var vn0 = (v[0] + w[1] * r[2] - w[2] * r[1]) * P[0] + (v[1] + w[2] * r[0] - w[0] * r[2]) * P[1] + (v[2] + w[0] * r[1] - w[1] * r[0]) * P[2];
+          var a0 = r[1] * P[2] - r[2] * P[1], a1 = r[2] * P[0] - r[0] * P[2], a2 = r[0] * P[1] - r[1] * P[0];
+          var T = TANG[pl], T1 = T[0], T2 = T[1];
+          var c1 = r[1] * T1[2] - r[2] * T1[1], c2 = r[2] * T1[0] - r[0] * T1[2], c3 = r[0] * T1[1] - r[1] * T1[0];
+          var d1 = r[1] * T2[2] - r[2] * T2[1], d2 = r[2] * T2[0] - r[0] * T2[2], d3 = r[0] * T2[1] - r[1] * T2[0];
+          var chave = i * 5 + pl, mem = memo[chave] || null;
+          var ct = { k: chave, r: r, P: P, T1: T1, T2: T2, bias: vn0 < -vmin ? -REST * Math.min(1, (-vn0 - vmin) / (vfull - vmin)) * vn0 : 0, dn: 1 + (a0 * a0 + a1 * a1 + a2 * a2) / I,
+            dt1: 1 + (c1 * c1 + c2 * c2 + c3 * c3) / I, dt2: 1 + (d1 * d1 + d2 * d2 + d3 * d3) / I, jn: 0, j1: 0, j2: 0 };
+          if (mem) {
+            /* "warm start": reaproveita os impulsos do passo anterior para o contato em repouso não tremer */
+            ct.jn = mem.jn; ct.j1 = mem.j1; ct.j2 = mem.j2;
+            var Wx = P[0] * ct.jn + T1[0] * ct.j1 + T2[0] * ct.j2, Wy = P[1] * ct.jn + T1[1] * ct.j1 + T2[1] * ct.j2, Wz = P[2] * ct.jn + T1[2] * ct.j1 + T2[2] * ct.j2;
+            v[0] += Wx; v[1] += Wy; v[2] += Wz;
+            w[0] += (r[1] * Wz - r[2] * Wy) / I; w[1] += (r[2] * Wx - r[0] * Wz) / I; w[2] += (r[0] * Wy - r[1] * Wx) / I;
+          }
+          cs.push(ct);
+          if (pl === 0) contato = true;
+        }
+      }
+      var nc = cs.length;
+      if (nc) {
+        var ini = Math.floor(Math.random() * nc);
+        for (it = 0; it < 12; it++) {
+          for (var kc = 0; kc < nc; kc++) {
+            var c = cs[(kc + ini) % nc], cr = c.r, N = c.P, U1 = c.T1, U2 = c.T2, lim = MU * c.jn;
+            var u0 = v[0] + w[1] * cr[2] - w[2] * cr[1], u1 = v[1] + w[2] * cr[0] - w[0] * cr[2], u2 = v[2] + w[0] * cr[1] - w[1] * cr[0];
+            var e1 = c.j1 - (u0 * U1[0] + u1 * U1[1] + u2 * U1[2]) / c.dt1, e2 = c.j2 - (u0 * U2[0] + u1 * U2[1] + u2 * U2[2]) / c.dt2;
+            var mt = Math.hypot(e1, e2);
+            if (mt > lim) { var kf = mt ? lim / mt : 0; e1 *= kf; e2 *= kf; }
+            var f1 = e1 - c.j1, f2 = e2 - c.j2;
+            c.j1 = e1; c.j2 = e2;
+            var Jx = U1[0] * f1 + U2[0] * f2, Jy = U1[1] * f1 + U2[1] * f2, Jz = U1[2] * f1 + U2[2] * f2;
+            v[0] += Jx; v[1] += Jy; v[2] += Jz;
+            w[0] += (cr[1] * Jz - cr[2] * Jy) / I; w[1] += (cr[2] * Jx - cr[0] * Jz) / I; w[2] += (cr[0] * Jy - cr[1] * Jx) / I;
+            u0 = v[0] + w[1] * cr[2] - w[2] * cr[1]; u1 = v[1] + w[2] * cr[0] - w[0] * cr[2]; u2 = v[2] + w[0] * cr[1] - w[1] * cr[0];
+            var vn = u0 * N[0] + u1 * N[1] + u2 * N[2];
+            var nj = Math.max(0, c.jn - (vn - c.bias) / c.dn), dj = nj - c.jn;
+            c.jn = nj;
+            Jx = N[0] * dj; Jy = N[1] * dj; Jz = N[2] * dj;
+            v[0] += Jx; v[1] += Jy; v[2] += Jz;
+            w[0] += (cr[1] * Jz - cr[2] * Jy) / I; w[1] += (cr[2] * Jx - cr[0] * Jz) / I; w[2] += (cr[0] * Jy - cr[1] * Jx) / I;
           }
         }
       }
+      memo = {};
+      for (var km = 0; km < nc; km++) memo[cs[km].k] = { jn: cs[km].jn, j1: cs[km].j1, j2: cs[km].j2 };
       for (pl = 0; pl < 5; pl++) {
         var Q = planos[pl], menor = 0;
         for (i = 0; i < nv; i++) {
@@ -237,9 +268,18 @@
         }
         if (menor < 0) { p[0] -= Q[0] * menor; p[1] -= Q[1] * menor; p[2] -= Q[2] * menor; }
       }
-      var dm = Math.exp(-(contato ? RODA : 0.3) * DT);
+      var dm = Math.exp(-(contato ? RODA : AR) * DT);
       w[0] *= dm; w[1] *= dm; w[2] *= dm;
-      if (n % GRAVA === GRAVA - 1) out.push(p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
+      if (n % GRAVA === GRAVA - 1) {
+        out.push(p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
+        /* Repouso: o dado quase não saiu do lugar nem girou nos últimos 0,3 s (tolera o tremor numérico do contato). */
+        var mi = out.length / 7;
+        if (mi > 37) {
+          var o = (mi - 37) * 7;
+          if (Math.hypot(p[0] - out[o], p[1] - out[o + 1], p[2] - out[o + 2]) < 0.4 &&
+              Math.abs(q[0] * out[o + 3] + q[1] * out[o + 4] + q[2] * out[o + 5] + q[3] * out[o + 6]) > 0.99995) { calmo = true; break; }
+        }
+      }
       if (Math.hypot(v[0], v[1], v[2]) < 40 && Math.hypot(w[0], w[1], w[2]) < 1.5) {
         quieto += DT;
         if (quieto > 0.25) { calmo = true; break; }
@@ -320,14 +360,14 @@
       tx = rnd(W * 0.15, W * 0.85);
       ty = rnd(H * 0.2, H * 0.6);
     }
-    var U = R / DIE_M, dx = tx - x, dy = ty - y, dist = Math.hypot(dx, dy) || 1, sp = rnd(1.0, 2.4) * U;
-    return { x: x, y: y, z: rnd(0.04, 0.08) * U, vx: dx / dist * sp, vy: dy / dist * sp, vz: rnd(0.4, 1.2) * U, q: qrandom(), w: mul(aleatorio3(), rnd(10, 28)) };
+    var U = R / DIE_M, dx = tx - x, dy = ty - y, dist = Math.hypot(dx, dy) || 1, sp = rnd(LANCE.vel[0], LANCE.vel[1]) * U;
+    return { x: x, y: y, z: rnd(LANCE.altura[0], LANCE.altura[1]) * U, vx: dx / dist * sp, vy: dy / dist * sp, vz: rnd(LANCE.sobe[0], LANCE.sobe[1]) * U, q: qrandom(), w: mul(aleatorio3(), rnd(LANCE.giro[0], LANCE.giro[1])) };
   }
 
   function inicioCopo(d) {
     var tx = Math.min(W * 0.92, Math.max(W * 0.08, d.x + d.dir * rnd(0.3, 0.65) * W)), ty = rnd(H * 0.12, H * 0.5);
-    var U = d.R / DIE_M, dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy) || 1, sp = rnd(0.9, 2.0) * U;
-    return { x: d.x, y: d.y, z: d.h + d.shape.inR * d.R, vx: dx / dist * sp, vy: dy / dist * sp, vz: rnd(0.3, 1.0) * U, q: d.q.slice(), w: mul(aleatorio3(), rnd(12, 30)) };
+    var U = d.R / DIE_M, dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy) || 1, sp = rnd(COPO.vel[0], COPO.vel[1]) * U;
+    return { x: d.x, y: d.y, z: d.h + d.shape.inR * d.R, vx: dx / dist * sp, vy: dy / dist * sp, vz: rnd(COPO.sobe[0], COPO.sobe[1]) * U, q: d.q.slice(), w: mul(aleatorio3(), rnd(COPO.giro[0], COPO.giro[1])) };
   }
 
   function ancoraBaixo(d) {
@@ -415,12 +455,14 @@
 
   function render(d) {
     if (Date.now() < d.t0) return;
-    var S = d.R * (1 + d.h / 500), px = d.x, py = d.y - d.h * 0.4;
+    var hm = d.h / (d.R / DIE_M), S = d.R / (1 - Math.min(0.6, hm / 1.1)), px = d.x;
+    /* a elevação nunca empurra o dado para fora do topo da tela */
+    var py = d.y - Math.min(d.h * 0.2, Math.max(0, d.y - S - 4));
     cx.save();
     cx.globalAlpha = d.alpha;
-    cx.fillStyle = "rgba(0,0,0," + Math.max(0.1, 0.38 - d.h / 700) + ")";
+    cx.fillStyle = "rgba(0,0,0," + Math.max(0.1, 0.38 - hm * 0.6) + ")";
     cx.beginPath();
-    cx.ellipse(d.x + 4 + d.h * 0.12, d.y + 7 + d.h * 0.12, S * 0.95, S * 0.8, 0, 0, Math.PI * 2);
+    cx.ellipse(d.x + 4 + d.h * 0.05, d.y + 7 + d.h * 0.05, d.R * 0.95, d.R * 0.8, 0, 0, Math.PI * 2);
     cx.fill();
     var vs = d.shape.verts.map(function (v) { return rot(d.q, v); });
     var list = [];
