@@ -3,10 +3,12 @@
   var PHI = (1 + Math.sqrt(5)) / 2;
   /* Física real (valores medidos/validados em literatura sobre dados):
      - restituição 0,5 e atrito dinâmico 0,29 medidos para plástico impresso em MDF; dados de resina quicam um
-       pouco mais, então usamos 0,75 (impactos rápidos; cai a zero nos lentos, como na realidade) e 0,30;
+       pouco mais, então usamos 0,75 (impactos rápidos; cai a zero nos lentos, como na realidade).
+       Atrito do chão 0,15: entre o medido (0,29) e o quase liso (0,01) dos rolers de dados em Cannon.js.
+       Paredes (bandeja): quique 0,85 e atrito 0,05;
      - arremesso com giro de dezenas de rad/s e altura de queda de 10 a 40 cm;
      - resistência do ar desprezível. Unidades em pixels, escala pelo tamanho real do dado (~14 mm). */
-  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.75, MU = 0.3, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 1;
+  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.75, MU = 0.15, REST_P = 0.85, MU_P = 0.05, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 1;
   /* Faixas sorteadas a cada arremesso: vel (m/s horizontal), altura (m), sobe (m/s para cima), giro (rad/s). */
   var LANCE = { vel: [1.0, 2.6], altura: [0.15, 0.35], sobe: [0, 1.5], giro: [40, 140] };
   var COPO = { vel: [0.8, 2.2], sobe: [0.8, 2.0], giro: [40, 140] };
@@ -220,7 +222,7 @@
           var c1 = r[1] * T1[2] - r[2] * T1[1], c2 = r[2] * T1[0] - r[0] * T1[2], c3 = r[0] * T1[1] - r[1] * T1[0];
           var d1 = r[1] * T2[2] - r[2] * T2[1], d2 = r[2] * T2[0] - r[0] * T2[2], d3 = r[0] * T2[1] - r[1] * T2[0];
           var chave = i * 5 + pl, mem = memo[chave] || null;
-          var ct = { k: chave, r: r, P: P, T1: T1, T2: T2, bias: vn0 < -vmin ? -REST * Math.min(1, (-vn0 - vmin) / (vfull - vmin)) * vn0 : 0, dn: 1 + (a0 * a0 + a1 * a1 + a2 * a2) / I,
+          var ct = { k: chave, r: r, P: P, T1: T1, T2: T2, pl: pl, bias: vn0 < -vmin ? -(pl === 0 ? REST : REST_P) * Math.min(1, (-vn0 - vmin) / (vfull - vmin)) * vn0 : 0, dn: 1 + (a0 * a0 + a1 * a1 + a2 * a2) / I,
             dt1: 1 + (c1 * c1 + c2 * c2 + c3 * c3) / I, dt2: 1 + (d1 * d1 + d2 * d2 + d3 * d3) / I, jn: 0, j1: 0, j2: 0 };
           if (mem) {
             /* "warm start": reaproveita os impulsos do passo anterior para o contato em repouso não tremer */
@@ -238,7 +240,7 @@
         var ini = Math.floor(Math.random() * nc);
         for (it = 0; it < 12; it++) {
           for (var kc = 0; kc < nc; kc++) {
-            var c = cs[(kc + ini) % nc], cr = c.r, N = c.P, U1 = c.T1, U2 = c.T2, lim = MU * c.jn;
+            var c = cs[(kc + ini) % nc], cr = c.r, N = c.P, U1 = c.T1, U2 = c.T2, lim = (c.pl === 0 ? MU : MU_P) * c.jn;
             var u0 = v[0] + w[1] * cr[2] - w[2] * cr[1], u1 = v[1] + w[2] * cr[0] - w[0] * cr[2], u2 = v[2] + w[0] * cr[1] - w[1] * cr[0];
             var e1 = c.j1 - (u0 * U1[0] + u1 * U1[1] + u2 * U1[2]) / c.dt1, e2 = c.j2 - (u0 * U2[0] + u1 * U2[1] + u2 * U2[2]) / c.dt2;
             var mt = Math.hypot(e1, e2);
