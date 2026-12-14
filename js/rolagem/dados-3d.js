@@ -4,16 +4,16 @@
   /* Física real (valores medidos/validados em literatura sobre dados):
      - restituição 0,5 e atrito dinâmico 0,29 medidos para plástico impresso em MDF; dados de resina quicam um
        pouco mais, então usamos 0,75 (impactos rápidos; cai a zero nos lentos, como na realidade).
-       Atrito do chão 0,15: entre o medido (0,29) e o quase liso (0,01) dos rolers de dados em Cannon.js.
-       Paredes (bandeja): quique 0,85 e atrito 0,05;
+       Atrito do chão 0,05, perto do quase liso (0,01) dos rolers de dados em Cannon.js: o dado ricocheteia na
+       bandeja e leva ~2,5 s para parar, como nesses rolers. Paredes (bandeja): quique 0,95 e atrito 0,02;
      - arremesso com giro de dezenas de rad/s e altura de queda de 10 a 40 cm;
      - resistência do ar desprezível. Unidades em pixels, escala pelo tamanho real do dado (~14 mm). */
-  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.75, MU = 0.15, REST_P = 0.85, MU_P = 0.05, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 1;
+  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.75, MU = 0.05, REST_P = 0.95, MU_P = 0.02, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 1;
   /* Faixas sorteadas a cada arremesso: vel (m/s horizontal), altura (m), sobe (m/s para cima), giro (rad/s). */
   var LANCE = { vel: [1.0, 2.6], altura: [0.15, 0.35], sobe: [0, 1.5], giro: [40, 140] };
   var COPO = { vel: [0.8, 2.2], sobe: [0.8, 2.0], giro: [40, 140] };
   var MAX_DICE = 26;
-  var cv = null, cx = null, dice = [], posAtivas = [], raf = null, last = 0, W = 0, H = 0, dpr = 1;
+  var seqDado = 0, cv = null, cx = null, dice = [], posAtivas = [], raf = null, last = 0, W = 0, H = 0, dpr = 1;
   var fila = [], atual = null, lote = [], loteAgendado = false, previstos = [], aguardando = [], origemFn = null, lancadorId = null, flushTimer = null;
   var shapes = {};
   var LIGHT = [-0.35, -0.5, 0.8];
@@ -341,7 +341,7 @@
     var shape = getShape(kind);
     var R = raioDoDado();
     var nd = {
-      kind: kind, shape: shape, R: R, x: W / 2, y: H / 2, h: 0, fl: null, vl: null, traj: null, prev: null,
+      id: ++seqDado, kind: kind, shape: shape, R: R, x: W / 2, y: H / 2, h: 0, fl: null, vl: null, traj: null, prev: null,
       q: qrandom(), w: [0, 0, 0], alpha: 1, color: COLORS[kind === "units" ? 10 : kind], fase: "voo",
       t0: Date.now() + atraso * 1000, tl: 0, fimEm: 0, fimT: 0, rate: ESCALA_TEMPO, linger: 1, st: 0, swt: 0, ph: rnd(0, Math.PI * 2), dir: 1, etapa: null
     };
@@ -539,7 +539,7 @@
     }
     atual.objs = [];
     atual.dados.forEach(function (dd, i) {
-      var d = spawn(dd.kind, i * 0.07);
+      var d = spawn(dd.kind, Math.min(i * 0.03, 0.3));
       d.etapa = atual;
       atual.objs.push(d);
       if (atual.agitar) {
@@ -589,8 +589,9 @@
     lote = [];
     var etapa = null;
     rolls.forEach(function (r) {
-      var chave = (r.lanc == null ? "x" : r.lanc) + "|" + (r.agitar ? "a" : "");
-      var novo = !etapa || etapa.sides !== r.sides || etapa.chave !== chave || etapa.dados.length >= 12;
+      /* Todos os dados da mesma rolagem são jogados JUNTOS (como na mesa), até o limite que cabe na tela. */
+      var chave = (r.lanc == null ? "x" : r.lanc) + "|" + (r.agitar || "");
+      var novo = !etapa || etapa.chave !== chave || etapa.dados.length + r.dados.length > MAX_DICE;
       if (novo) {
         etapa = { sides: r.sides, chave: chave, orig: r.orig, agitar: r.agitar || 0, dados: [] };
         fila.push(etapa);
@@ -701,6 +702,66 @@
     else aguardando.push(fn);
   }
 
+  /* ---- Diagnóstico e ajuste ao vivo (usado pela aba "Dados") ---- */
+  var PADROES = JSON.stringify({ REST: REST, MU: MU, REST_P: REST_P, MU_P: MU_P, ESCALA_TEMPO: ESCALA_TEMPO, LANCE: LANCE, COPO: COPO });
+
+  function configAtual() {
+    return JSON.parse(JSON.stringify({ REST: REST, MU: MU, REST_P: REST_P, MU_P: MU_P, ESCALA_TEMPO: ESCALA_TEMPO, LANCE: LANCE, COPO: COPO }));
+  }
+
+  function configurar(c) {
+    c = c || {};
+    function num(v, atual, min, max) { v = Number(v); return isFinite(v) ? Math.max(min, Math.min(max, v)) : atual; }
+    if (c.REST != null) REST = num(c.REST, REST, 0, 1);
+    if (c.MU != null) MU = num(c.MU, MU, 0, 2);
+    if (c.REST_P != null) REST_P = num(c.REST_P, REST_P, 0, 1);
+    if (c.MU_P != null) MU_P = num(c.MU_P, MU_P, 0, 2);
+    if (c.ESCALA_TEMPO != null) ESCALA_TEMPO = num(c.ESCALA_TEMPO, ESCALA_TEMPO, 0.05, 3);
+    [["LANCE", LANCE], ["COPO", COPO]].forEach(function (par) {
+      var novo = c[par[0]];
+      if (!novo) return;
+      Object.keys(par[1]).forEach(function (k) {
+        var f = novo[k];
+        if (f && f.length === 2 && isFinite(+f[0]) && isFinite(+f[1])) { par[1][k][0] = Math.min(+f[0], +f[1]); par[1][k][1] = Math.max(+f[0], +f[1]); }
+      });
+    });
+    return configAtual();
+  }
+
+  function restaurarPadroes() { return configurar(JSON.parse(PADROES)); }
+
+  /* Lê a face de cima dos dados que estão na tela. Dados ainda em movimento voltam com valor null. */
+  function lerMesa() {
+    return dice.map(function (d) {
+      var parado = d.fase === "fim";
+      return { id: d.id, kind: d.kind, parado: parado, t0: d.t0, valor: parado ? valorDoRotulo(d.kind, rotuloTopo(d.shape, d.q)) : null };
+    });
+  }
+
+  /* Lança n dados SEM animação e acumula a contagem das faces (teste de justiça e de comportamento). */
+  function estatisticaLote(sides, n, acc) {
+    sides = Number(sides);
+    if (LADOS.indexOf(sides) < 0) return null;
+    ensure();
+    if (!(W > 0 && H > 0)) return null;
+    acc = acc || { contagem: {}, duracoes: [], calmos: 0, total: 0, ms: 0 };
+    var kinds = sides === 100 ? ["tens", "units"] : [sides], t0 = performance.now();
+    for (var i = 0; i < n; i++) {
+      var partes = kinds.map(function (k) {
+        var sh = getShape(k), R = raioDoDado(), o = { kind: k, shape: sh, R: R };
+        var r = simular(sh, R, inicioLivre(o, null));
+        if (r.rest) acc.calmos++;
+        acc.duracoes.push((r.n - 1) * r.dt);
+        return valorDoRotulo(k, rotuloTopo(sh, r.q));
+      });
+      var v = sides === 100 ? (partes[0] + partes[1] || 100) : partes[0];
+      acc.contagem[v] = (acc.contagem[v] || 0) + 1;
+      acc.total++;
+    }
+    acc.ms += performance.now() - t0;
+    return acc;
+  }
+
   window.Dados3D = {
     lancar: lancar,
     rolar: rolar,
@@ -710,7 +771,14 @@
     aoTerminar: aoTerminar,
     lancador: function (id) { lancadorId = id == null ? null : id; },
     lancadorAtual: function () { return lancadorId; },
-    provedorOrigem: function (fn) { origemFn = typeof fn === "function" ? fn : null; }
+    provedorOrigem: function (fn) { origemFn = typeof fn === "function" ? fn : null; },
+    configAtual: configAtual,
+    configurar: configurar,
+    restaurarPadroes: restaurarPadroes,
+    lerMesa: lerMesa,
+    estatisticaLote: estatisticaLote,
+    suportado: function () { return !reduzido(); },
+    maxNaTela: MAX_DICE
   };
 })();
 
