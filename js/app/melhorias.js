@@ -1,6 +1,6 @@
 /* Melhorias transversais: teclado e foco, modal acessível, rotas por hash e buscas sem engasgo. */
 (function () {
-  var VIEWS = ["character", "items", "monsters", "spells", "maps"];
+  var VIEWS = ["character", "items", "monsters", "spells", "maps", "dice"];
 
   /* 1. Campos clicáveis da ficha: foco por teclado, Enter/Espaço e papel de botão. */
   function tornarAcessiveis(raiz) {

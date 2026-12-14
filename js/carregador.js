@@ -131,6 +131,7 @@
       "js/app/magias/catalogo-de-magias.js",
       "js/app/inventario/pagina-do-inventario.js",
       "js/app/mapas/pagina-do-mapa.js",
+      "js/app/dados/pagina-de-dados.js",
       "js/app/navegacao.js",
       "js/app/melhorias.js",
       "js/app/inicializacao.js"
