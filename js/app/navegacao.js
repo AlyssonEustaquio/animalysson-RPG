@@ -37,6 +37,9 @@ function render() {
   if (ACTIVE_VIEW === "character") renderCharacterPage();
   else if (ACTIVE_VIEW === "items") renderItemsPage();
   else if (ACTIVE_VIEW === "spells") renderSpellsPage();
-  else if (ACTIVE_VIEW === "dice") renderDicePage();
+  else if (ACTIVE_VIEW === "dice") {
+    if (typeof renderDicePage === "function") renderDicePage();
+    else document.getElementById("app").innerHTML = '<div class="catalog-head"><div><h2>Dados</h2><p>Esta aba precisa de arquivos novos que ainda estão em cache no navegador. Recarregue a página com Ctrl+F5 (ou limpe o cache no celular).</p></div></div>';
+  }
   else renderMonstersPage();
 }
