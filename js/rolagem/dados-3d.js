@@ -1,17 +1,9 @@
 (function () {
   if (window.Dados3D) return;
   var PHI = (1 + Math.sqrt(5)) / 2;
-  /* Física real (valores medidos/validados em literatura sobre dados):
-     - restituição 0,5 e atrito dinâmico 0,29 medidos para plástico impresso em MDF; dados de resina quicam um
-       pouco mais, então usamos 0,75 (impactos rápidos; cai a zero nos lentos, como na realidade).
-       Atrito do chão 0,05, perto do quase liso (0,01) dos rolers de dados em Cannon.js: o dado ricocheteia na
-       bandeja e leva ~2,5 s para parar, como nesses rolers. Paredes (bandeja): quique 0,95 e atrito 0,02;
-     - arremesso com giro de dezenas de rad/s e altura de queda de 10 a 40 cm;
-     - resistência do ar desprezível. Unidades em pixels, escala pelo tamanho real do dado (~14 mm). */
-  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.75, MU = 0.05, REST_P = 0.95, MU_P = 0.02, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 1;
-  /* Faixas sorteadas a cada arremesso: vel (m/s horizontal), altura (m), sobe (m/s para cima), giro (rad/s). */
-  var LANCE = { vel: [1.0, 2.6], altura: [0.15, 0.35], sobe: [0, 1.5], giro: [40, 140] };
-  var COPO = { vel: [0.8, 2.2], sobe: [0.8, 2.0], giro: [40, 140] };
+  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.35, MU = 0.5, REST_P = 0.35, MU_P = 0, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 0.2;
+  var LANCE = { vel: [0.5, 2], altura: [0.1, 0.3], sobe: [0.1, 0.5], giro: [0, 20] };
+  var COPO = { vel: [0.5, 1.5], sobe: [0.1, 0.5], giro: [0, 5] };
   var MAX_DICE = 26;
   var seqDado = 0, cv = null, cx = null, dice = [], posAtivas = [], raf = null, last = 0, W = 0, H = 0, dpr = 1;
   var fila = [], atual = null, lote = [], loteAgendado = false, previstos = [], aguardando = [], origemFn = null, lancadorId = null, flushTimer = null;
