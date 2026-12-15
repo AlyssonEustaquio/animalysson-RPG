@@ -1,26 +1,18 @@
-function rolarDado(faces) {
-  const n = Math.max(2, +faces || 20);
-  const previsto = window.Dados3D && window.Dados3D.consumir ? window.Dados3D.consumir(n) : null;
-  if (previsto != null) return previsto;
-  let v = window.Dados3D && window.Dados3D.rolar ? window.Dados3D.rolar(n) : null;
-  if (v == null) v = 1 + Math.floor(Math.random() * n);
-  return v;
-}
 function postarRolagem(titulo, linhas, botoes) {
-  const run = () => { if (window.ChatRolagens) window.ChatRolagens.postar(titulo, linhas, botoes); };
-  if (window.Dados3D && window.Dados3D.aoTerminar) window.Dados3D.aoTerminar(run);
-  else run();
+  if (window.ChatRolagens) window.ChatRolagens.postar(titulo, linhas, botoes);
 }
+/* O resultado só existe depois que o dado 3D para: o número é a face de cima lida do dado. */
 function rolarTeste(titulo, bonusTeste) {
-  const pen = 2 * exaustao();
-  const a = rolarDado(20), b = S.modo ? rolarDado(20) : null;
-  const die = S.modo > 0 ? Math.max(a, b) : S.modo < 0 ? Math.min(a, b) : a;
-  const total = die + bonusTeste - pen;
-  const linhas = [(b !== null ? "d20: " + a + " e " + b + " → " + die + (S.modo > 0 ? " (vantagem)" : " (desvantagem)") : "d20: " + die) + " " + fmt(bonusTeste) + (pen ? " −" + pen + " (exaustão)" : ""), "Total: " + total];
-  if (die === 20) linhas.push("— Acerto crítico / 20 natural");
-  if (die === 1) linhas.push("— 1 natural");
-  postarRolagem((S.name || "Personagem") + " — " + titulo, linhas);
-  return total;
+  const pen = 2 * exaustao(), modo = S.modo;
+  lancarDados(modo ? [20, 20] : [20], (v) => {
+    const a = v[0], b = modo ? v[1] : null;
+    const die = modo > 0 ? Math.max(a, b) : modo < 0 ? Math.min(a, b) : a;
+    const total = die + bonusTeste - pen;
+    const linhas = [(b !== null ? "d20: " + a + " e " + b + " → " + die + (modo > 0 ? " (vantagem)" : " (desvantagem)") : "d20: " + die) + " " + fmt(bonusTeste) + (pen ? " −" + pen + " (exaustão)" : ""), "Total: " + total];
+    if (die === 20) linhas.push("— Acerto crítico / 20 natural");
+    if (die === 1) linhas.push("— 1 natural");
+    postarRolagem((S.name || "Personagem") + " — " + titulo, linhas);
+  });
 }
 function rolarPericia(k) {
   rolarTeste(k, periciaBonus(k));
@@ -97,34 +89,39 @@ function acaoPv(tipo) {
   else if (tipo === "cura") aplicarCura(n);
   else aplicarTemp(n);
 }
+let _rolandoMorte = false;
 function rolarMorte() {
-  if (S.morto || pvAtual() > 0) return;
-  const v = rolarDado(20);
-  let msg;
-  if (v === 20) {
-    definirPv(1);
-    S.mortes = { s: 0, f: 0 };
-    S.cond = S.cond.filter((c) => c !== "Inconsciente");
-    msg = "20 natural: você volta com 1 PV.";
-  } else if (v === 1) {
-    S.mortes.f = Math.min(3, S.mortes.f + 2);
-    msg = "1 natural: duas falhas.";
-  } else if (v >= 10) {
-    S.mortes.s = Math.min(3, S.mortes.s + 1);
-    msg = "Sucesso.";
-  } else {
-    S.mortes.f = Math.min(3, S.mortes.f + 1);
-    msg = "Falha.";
-  }
-  if (S.mortes.f >= 3) {
-    S.morto = true;
-    msg += " Você morreu.";
-  } else if (S.mortes.s >= 3) {
-    S.mortes = { s: 0, f: 0 };
-    msg += " Você está estável.";
-  }
-  postarRolagem((S.name || "Personagem") + " — Salvaguarda contra a morte", ["d20: " + v, msg]);
-  render();
+  if (S.morto || pvAtual() > 0 || _rolandoMorte) return;
+  _rolandoMorte = true;
+  lancarDados([20], ([v]) => {
+    _rolandoMorte = false;
+    if (S.morto || pvAtual() > 0) return;
+    let msg;
+    if (v === 20) {
+      definirPv(1);
+      S.mortes = { s: 0, f: 0 };
+      S.cond = S.cond.filter((c) => c !== "Inconsciente");
+      msg = "20 natural: você volta com 1 PV.";
+    } else if (v === 1) {
+      S.mortes.f = Math.min(3, S.mortes.f + 2);
+      msg = "1 natural: duas falhas.";
+    } else if (v >= 10) {
+      S.mortes.s = Math.min(3, S.mortes.s + 1);
+      msg = "Sucesso.";
+    } else {
+      S.mortes.f = Math.min(3, S.mortes.f + 1);
+      msg = "Falha.";
+    }
+    if (S.mortes.f >= 3) {
+      S.morto = true;
+      msg += " Você morreu.";
+    } else if (S.mortes.s >= 3) {
+      S.mortes = { s: 0, f: 0 };
+      msg += " Você está estável.";
+    }
+    postarRolagem((S.name || "Personagem") + " — Salvaguarda contra a morte", ["d20: " + v, msg]);
+    render();
+  });
 }
 function marcarMorte(tipo, i) {
   const atual = S.mortes[tipo];
@@ -196,17 +193,25 @@ function abrirSubida() {
   if (!clsAtual() || nivel() >= 20) return;
   openModal("nivelup");
 }
+let _subindo = false;
 function confirmarSubida(modoHp) {
   const c = clsAtual();
-  if (!c || nivel() >= 20) return;
-  const antesMax = pvMax(), antesAtual = pvAtual();
-  const novo = nivel() + 1;
-  if (modoHp === "rolar") S.hpRolls[novo] = rolarDado(c.d);
-  S.nivel = novo;
-  if ((+S.xp || 0) < RG.XP[novo - 1]) S.xp = RG.XP[novo - 1];
-  S.pv = clamp(antesAtual + (pvMax() - antesMax), 0, pvMax());
-  S.modal = null;
-  render();
+  if (!c || nivel() >= 20 || _subindo) return;
+  const concluir = (rolado) => {
+    if (nivel() >= 20) return;
+    const antesMax = pvMax(), antesAtual = pvAtual();
+    const novo = nivel() + 1;
+    if (rolado != null) S.hpRolls[novo] = rolado;
+    S.nivel = novo;
+    if ((+S.xp || 0) < RG.XP[novo - 1]) S.xp = RG.XP[novo - 1];
+    S.pv = clamp(antesAtual + (pvMax() - antesMax), 0, pvMax());
+    S.modal = null;
+    render();
+  };
+  if (modoHp === "rolar") {
+    _subindo = true;
+    lancarDados([c.d], ([v]) => { _subindo = false; concluir(v); });
+  } else concluir(null);
 }
 function descerNivel() {
   if (nivel() <= 1) return;
@@ -226,13 +231,19 @@ function recuperacaoDe(r, longo) {
   if (r.rec === "C1") return 1;
   return 0;
 }
+let _rolandoDV = false;
 function gastarDadoVida() {
-  if (dvRestantes() <= 0 || !clsAtual() || S.morto) return;
-  const v = rolarDado(dadoVida());
-  const cura = Math.max(1, v + mod(score("CON")));
-  S.dvUsados = (+S.dvUsados || 0) + 1;
-  postarRolagem((S.name || "Personagem") + " — Dado de Vida", ["d" + dadoVida() + ": " + v + " " + fmt(mod(score("CON"))), "Recupera " + cura + " PV"]);
-  aplicarCura(cura);
+  if (dvRestantes() <= 0 || !clsAtual() || S.morto || _rolandoDV) return;
+  _rolandoDV = true;
+  const faces = dadoVida();
+  lancarDados([faces], ([v]) => {
+    _rolandoDV = false;
+    if (dvRestantes() <= 0 || !clsAtual() || S.morto) return;
+    const cura = Math.max(1, v + mod(score("CON")));
+    S.dvUsados = (+S.dvUsados || 0) + 1;
+    postarRolagem((S.name || "Personagem") + " — Dado de Vida", ["d" + faces + ": " + v + " " + fmt(mod(score("CON"))), "Recupera " + cura + " PV"]);
+    aplicarCura(cura);
+  });
 }
 function recuperarSlotArcano(i) {
   const limite = Math.ceil(nivel() / 2);

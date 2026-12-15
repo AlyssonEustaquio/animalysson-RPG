@@ -11,14 +11,30 @@ const shuf = (a) => {
   }
   return a;
 };
-const d4 = () => {
-  const d = [1, 2, 3, 4].map(() => {
-    let v = window.Dados3D && window.Dados3D.rolar ? window.Dados3D.rolar(6) : null;
-    if (v == null) v = 1 + Math.floor(Math.random() * 6);
-    return v;
-  }).sort((x, y) => x - y);
-  return d[1] + d[2] + d[3];
-};
+/* Lança dados 3D e entrega os números só quando TODOS pararem, lidos da face de cima de cada dado.
+   Se os dados 3D não estiverem disponíveis (movimento reduzido), sorteia sem animação. */
+function lancarDados(faces, cb) {
+  const D = window.Dados3D, lista = faces.map((f) => Math.max(2, +f || 20));
+  const fora = lista.map((f) => 1 + Math.floor(Math.random() * f));
+  if (!D || !D.lancarELer) return cb(fora);
+  const out = new Array(lista.length);
+  let falta = lista.length;
+  lista.forEach((f, i) => {
+    const ok = D.lancarELer(f, (v) => { out[i] = v; if (--falta === 0) cb(out); });
+    if (!ok) { out[i] = fora[i]; if (--falta === 0) cb(out); }
+  });
+}
+/* qtd valores de "4d6 descartando o menor", cada um lido dos dados 3D. */
+function sortear4d6(qtd, cb) {
+  lancarDados(new Array(qtd * 4).fill(6), (v) => {
+    const r = [];
+    for (let i = 0; i < qtd; i++) {
+      const d = v.slice(i * 4, i * 4 + 4).sort((x, y) => x - y);
+      r.push(d[1] + d[2] + d[3]);
+    }
+    cb(r);
+  });
+}
 function escHtml(value) {
   return String(value === void 0 || value === null ? "" : value).replace(/[&<>"']/g, function(ch) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];

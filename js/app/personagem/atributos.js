@@ -57,18 +57,16 @@ function sel(id, opts, cur, fn, ph) {
 function bgSk() {
   return S.bg === null ? [] : BG[S.bg].s;
 }
+let _rolando6 = false;
 function roll6() {
-  const r = () => {
-    const d = [1, 2, 3, 4].map(() => {
-    let v = window.Dados3D && window.Dados3D.rolar ? window.Dados3D.rolar(6) : null;
-    if (v == null) v = 1 + Math.floor(Math.random() * 6);
-    return v;
-  }).sort((x, y) => x - y);
-    return d[1] + d[2] + d[3];
-  };
-  S.rolled = [0, 0, 0, 0, 0, 0].map(r).sort((x, y) => y - x);
-  S.std = {};
-  render();
+  if (_rolando6) return;
+  _rolando6 = true;
+  sortear4d6(6, (r) => {
+    _rolando6 = false;
+    S.rolled = r.sort((x, y) => y - x);
+    S.std = {};
+    render();
+  });
 }
 function suggest() {
   if (S.cls === null) return;

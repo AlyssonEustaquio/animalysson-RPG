@@ -430,6 +430,29 @@
     d.fase = "fim";
     d.fimT = 0;
     d.linger = fila.length ? 1.5 : 2.8;
+    lerDadoParado(d);
+  }
+
+  /* LEITURA: o número entregue a quem pediu vem da FACE DE CIMA do dado desenhado, lida quando ele para.
+     (O dado só some da tela depois de parar, então todo dado com leitura pendente é lido antes de sair.) */
+  function lerDadoParado(d) {
+    var l = d.leitura;
+    if (!l || d.lido) return;
+    d.lido = true;
+    l.vals[d.parte] = valorDoRotulo(d.kind, rotuloTopo(d.shape, d.q));
+    if (--l.falta === 0) concluirLeitura(l);
+  }
+
+  function concluirLeitura(l) {
+    if (l.feito) return;
+    l.feito = true;
+    window.clearTimeout(l.timer);
+    var v = l.sides === 100 ? ((l.vals[0] + l.vals[1]) || 100) : l.vals[0];
+    try { l.cb(v, l.esperado); } catch (e) { if (window.console) window.console.error(e); }
+  }
+
+  function novaLeitura(sides, cb) {
+    return { sides: Number(sides), cb: cb, vals: [], falta: 0, feito: false, timer: 0, esperado: null };
   }
 
   function step(d, dt) {
@@ -544,7 +567,7 @@
       atual.objs.push(d);
       if (atual.agitar) {
         d.prev = dd.prev || null;
-        if (d.prev) d.prev.obj = d;
+        if (d.prev) { d.prev.obj = d; d.leitura = d.prev.leitura || null; d.parte = 0; }
         d.fase = "agitar";
         d.fimEm = d.t0 + atual.agitar;
         d.shakeStart = now;
@@ -557,6 +580,8 @@
         d.shakeEnd = Math.max(now + 150, d.fimEm - sondas[1] * 1000 - 300);
       } else {
         d.traj = dd.traj;
+        d.leitura = dd.leitura || null;
+        d.parte = dd.parte || 0;
         d.tl = d.t0;
         d.fimEm = d.t0 + (d.traj.n - 1) * d.traj.dt * 1000 / d.rate;
         aplicarFrame(d, 0, 0);
@@ -633,7 +658,7 @@
   var LADOS = [4, 6, 8, 10, 12, 20, 100];
 
   /* Lança os dados na simulação física AGORA e devolve o valor que ficou para cima. A animação toca depois. */
-  function jogar(sides, agitar, prev) {
+  function jogar(sides, agitar, prev, leitura) {
     try {
       if (reduzido()) return null;
       sides = Number(sides);
@@ -650,10 +675,11 @@
         var partes = (sides === 100 ? ["tens", "units"] : [sides]).map(function (kind) {
           var o = { kind: kind, shape: getShape(kind), R: raioDoDado() };
           var lab = lancarFisico(o, function () { return inicioLivre(o, orig); });
-          dados.push({ kind: kind, traj: o.traj });
+          dados.push({ kind: kind, traj: o.traj, leitura: leitura || null, parte: dados.length });
           return valorDoRotulo(kind, lab);
         });
         valor = sides === 100 ? (partes[0] + partes[1] || 100) : partes[0];
+        if (leitura) { leitura.falta = dados.length; leitura.esperado = valor; }
       }
       lote.push({ sides: sides, value: valor, orig: orig, lanc: agitar ? null : lancadorId, agitar: agitar || 0, dados: dados });
       if (!loteAgendado) {
@@ -671,13 +697,31 @@
     return typeof v === "number" ? v : null;
   }
 
+  /* Lança o dado e entrega o número SÓ quando ele para, lido da face de cima: cb(valorLido, valorSimulado).
+     Devolve false se os dados 3D não estiverem disponíveis (quem chamou decide o que fazer). */
+  function lancarELer(sides, cb) {
+    var l = novaLeitura(sides, cb);
+    var v = jogar(sides, 0, null, l);
+    if (typeof v !== "number") return false;
+    l.timer = window.setTimeout(function () { /* rede de segurança: aba oculta por muito tempo */
+      if (l.sides === 100) {
+        if (l.vals[0] == null) l.vals[0] = v >= 100 ? 0 : Math.floor(v / 10) * 10;
+        if (l.vals[1] == null) l.vals[1] = v % 10;
+      } else if (l.vals[0] == null) l.vals[0] = v;
+      l.falta = 0;
+      concluirLeitura(l);
+    }, 60000);
+    return true;
+  }
+
   function lancar(sides) {
     return rolar(sides);
   }
 
-  function prever(sides, ms) {
+  function prever(sides, ms, aoLer) {
     sides = Number(sides);
-    var entrada = { sides: sides, value: null, t: Date.now(), obj: null };
+    var entrada = { sides: sides, value: null, t: Date.now(), obj: null, leitura: null };
+    if (typeof aoLer === "function") { entrada.leitura = novaLeitura(sides, aoLer); entrada.leitura.falta = 1; }
     previstos = previstos.filter(function (p) { return p.sides !== sides && Date.now() - p.t < 20000; });
     previstos.push(entrada);
     if (!(Number(ms) > 0 && jogar(sides, Number(ms), entrada))) entrada.value = 1 + Math.floor(Math.random() * sides);
@@ -765,6 +809,7 @@
   window.Dados3D = {
     lancar: lancar,
     rolar: rolar,
+    lancarELer: lancarELer,
     prever: prever,
     consumir: consumir,
     ocupado: ocupado,

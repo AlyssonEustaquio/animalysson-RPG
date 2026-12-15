@@ -19,10 +19,15 @@ function rAtr() {
     S.std = {};
     AB.forEach((a, i) => S.std[a] = v[i]);
   } else if (S.method === "rnd") {
-    S.rolled = [0, 0, 0, 0, 0, 0].map(d4).sort((x, y) => y - x);
-    const v = shuf(S.rolled);
+    S.rolled = [];
     S.std = {};
-    AB.forEach((a, i) => S.std[a] = v[i]);
+    sortear4d6(6, (r) => {
+      S.rolled = r.sort((x, y) => y - x);
+      const v = shuf(S.rolled);
+      S.std = {};
+      AB.forEach((a, i) => S.std[a] = v[i]);
+      render();
+    });
   } else if (S.method === "pb") {
     AB.forEach((a) => S.pb[a] = 8);
     let pts = 27;
@@ -33,7 +38,10 @@ function rAtr() {
         S.pb[a] = n;
       }
     }
-  } else AB.forEach((a) => S.man[a] = d4());
+  } else sortear4d6(6, (r) => {
+    AB.forEach((a, i) => S.man[a] = r[i]);
+    render();
+  });
 }
 function rPer() {
   if (S.cls === null) return;

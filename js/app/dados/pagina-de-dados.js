@@ -1,5 +1,5 @@
 /* Aba "Dados": laboratório para testar tudo sobre os dados 3D.
-   - rolar qualquer combinação (d4 a d100) e conferir se o número do jogo é a face que aparece na tela;
+   - rolar qualquer combinação (d4 a d100): cada número é lido da face de cima do dado 3D quando ele para;
    - testar o dado do copo (o mesmo caminho das perícias);
    - teste de justiça (milhares de lançamentos sem animação, com qui-quadrado);
    - ajuste da física ao vivo (quique, atrito, arremesso, câmera lenta). */
@@ -96,112 +96,61 @@
   }
 
   /* ---------- rolagem ---------- */
-  function lerRecentes(desde) {
-    return (api().lerMesa ? api().lerMesa() : []).filter(function (d) { return d.t0 >= desde - 30; });
+  /* Nada é sorteado aqui: cada número é a face de cima do dado 3D, lida quando ele para de rolar. */
+  function totalDe(item) {
+    return item.valores.reduce(function (t, x) { return t + x.v; }, 0) + item.mod;
   }
 
-  function valoresEsperados(lista) {
-    return lista.map(function (x) { return x.lados + ":" + x.v; }).sort().join(",");
-  }
-
-  function valoresLidos(lidos) {
-    var out = [], i, d;
-    lidos = lidos.slice().sort(function (a, b) { return a.id - b.id; });
-    for (i = 0; i < lidos.length; i++) {
-      d = lidos[i];
-      if (d.kind === "tens") {
-        var u = null, j;
-        for (j = i + 1; j < lidos.length; j++) if (lidos[j].kind === "units") { u = lidos[j]; lidos.splice(j, 1); break; }
-        if (u) out.push("100:" + ((d.valor + u.valor) || 100));
-      } else if (d.kind === "units") continue;
-      else out.push(d.kind + ":" + d.valor);
+  function fecharDado(item, i, lido, simulado) {
+    item.valores[i].v = lido;
+    if (simulado != null && simulado !== lido) item.divergiu = true;
+    item.abertos--;
+    if (item.abertos === 0) {
+      item.total = totalDe(item);
+      item.duracao = (Date.now() - item.t0) / 1000;
+      if (item.semAnimacao) { item.status = "sem3d"; item.detalhe = "Dados 3D indisponíveis (movimento reduzido ativo no sistema): número sorteado sem animação."; }
+      else if (item.divergiu) { item.status = "erro"; item.detalhe = "A face lida difere da simulação. Isso não deveria acontecer."; }
+      else { item.status = "ok"; item.detalhe = "Cada número foi lido da face de cima do dado 3D quando ele parou."; }
     }
-    return out.sort().join(",");
-  }
-
-  /* Cada dado é lido assim que para (dados de etapas anteriores somem da tela antes do fim da rolagem). */
-  var OBS = null;
-  function observar(item) {
-    pararObservacao("Uma nova rolagem começou antes desta terminar.");
-    OBS = { item: item, vistos: {}, ultimo: 0, timer: window.setInterval(coletar, 60) };
-  }
-  function coletar() {
-    if (!OBS) return;
-    lerRecentes(OBS.item.t0).forEach(function (d) { if (d.parado && !OBS.vistos[d.id]) { OBS.vistos[d.id] = d; OBS.ultimo = Date.now(); } });
-  }
-  function pararObservacao(motivo) {
-    if (!OBS) return;
-    window.clearInterval(OBS.timer);
-    if (motivo && OBS.item.status === "aguardando") { OBS.item.status = "parcial"; OBS.item.detalhe = motivo; atualizarResultado(); }
-    OBS = null;
-  }
-
-  function conferir(item) {
-    if (!OBS || OBS.item !== item) return;
-    coletar();
-    var lidos = Object.keys(OBS.vistos).map(function (k) { return OBS.vistos[k]; });
-    item.duracao = OBS.ultimo ? (OBS.ultimo - item.t0) / 1000 : 0;
-    pararObservacao();
-    var esperadoDados = item.valores.reduce(function (t, x) { return t + (x.lados === 100 ? 2 : 1); }, 0);
-    if (lidos.length < esperadoDados) {
-      item.status = "parcial";
-      item.detalhe = "Só " + lidos.length + " de " + esperadoDados + " dados foram vistos parados na tela; os demais não puderam ser conferidos.";
-      return;
-    }
-    var vistos = valoresLidos(lidos), esperados = valoresEsperados(item.valores);
-    if (vistos === esperados) { item.status = "ok"; item.detalhe = "Todos os " + item.valores.length + " resultado(s) batem com a face de cima na tela."; }
-    else { item.status = "erro"; item.detalhe = "Jogo: " + esperados.replace(/(\d+):/g, "d$1=") + " · Tela: " + vistos.replace(/(\d+):/g, "d$1="); }
+    atualizarResultado();
   }
 
   function rolar(q, mod, rotulo) {
-    var d3 = suportado(), valores = [], t0 = Date.now(), semAnimacao = false;
-    LADOS.forEach(function (l) {
-      for (var i = 0; i < (q[l] || 0); i++) {
-        var v = d3 ? api().rolar(l) : null;
-        if (v == null) { v = 1 + Math.floor(Math.random() * l); semAnimacao = true; }
-        valores.push({ lados: l, v: v });
-      }
-    });
-    if (!valores.length) { DD.texto = "Escolha pelo menos um dado."; atualizarResultado(); return; }
+    var d3 = suportado(), pedidos = [], t0 = Date.now();
+    LADOS.forEach(function (l) { for (var i = 0; i < (q[l] || 0); i++) pedidos.push(l); });
+    if (!pedidos.length) { DD.texto = "Escolha pelo menos um dado."; atualizarResultado(); return; }
     DD.texto = "";
-    var soma = valores.reduce(function (t, x) { return t + x.v; }, 0);
     var item = {
       id: ++DD.seq, t0: t0, quando: new Date(t0).toLocaleTimeString("pt-BR"), formula: rotulo || formulaDe(q, mod),
-      valores: valores, mod: mod, total: soma + mod, status: semAnimacao ? "sem3d" : "aguardando",
-      detalhe: semAnimacao ? "Dados 3D indisponíveis (movimento reduzido ativo no sistema): número sorteado sem animação." : "Aguardando os dados pararem…"
+      valores: pedidos.map(function (l) { return { lados: l, v: null }; }), mod: mod, total: null, status: "aguardando",
+      detalhe: "Os dados estão rolando…", abertos: pedidos.length, semAnimacao: false, divergiu: false, duracao: 0
     };
     DD.hist.unshift(item);
     if (DD.hist.length > 25) DD.hist.pop();
-    if (!semAnimacao) {
-      observar(item);
-      api().aoTerminar(function () {
-        window.setTimeout(function () { conferir(item); atualizarResultado(); }, 60);
-      });
-    } else pararObservacao("Uma nova rolagem começou antes desta terminar.");
     atualizarResultado();
+    pedidos.forEach(function (l, i) {
+      var ok = d3 && api().lancarELer(l, function (lido, simulado) { fecharDado(item, i, lido, simulado); });
+      if (!ok) { item.semAnimacao = true; fecharDado(item, i, 1 + Math.floor(Math.random() * l), null); }
+    });
   }
 
   function rolarCopo() {
     if (!suportado() || !api().prever) { DD.texto = "Dados 3D indisponíveis neste navegador/configuração."; atualizarResultado(); return; }
+    DD.texto = "";
     var t0 = Date.now(), ms = 3000;
-    api().prever(20, ms);
-    var item = { id: ++DD.seq, t0: t0, quando: new Date(t0).toLocaleTimeString("pt-BR"), formula: "d20 do copo (agitado " + ms / 1000 + " s)", valores: [], mod: 0, total: 0, status: "aguardando", detalhe: "Agitando o dado no copo…" };
+    var item = { id: ++DD.seq, t0: t0, quando: new Date(t0).toLocaleTimeString("pt-BR"), formula: "d20 do copo (agitado " + ms / 1000 + " s)", valores: [{ lados: 20, v: null }], mod: 0, total: null, status: "aguardando", detalhe: "Agitando o dado no copo…", duracao: 0 };
     DD.hist.unshift(item);
     if (DD.hist.length > 25) DD.hist.pop();
-    observar(item);
+    api().prever(20, ms, function (lido) {
+      api().consumir(20);
+      item.valores[0].v = lido;
+      item.total = lido;
+      item.duracao = (Date.now() - t0) / 1000;
+      item.status = "ok";
+      item.detalhe = "Número lido da face de cima do dado do copo quando ele parou.";
+      atualizarResultado();
+    });
     atualizarResultado();
-    window.setTimeout(function () {
-      api().aoTerminar(function () {
-        window.setTimeout(function () {
-          var v = api().consumir(20);
-          if (v == null) { pararObservacao(); item.status = "erro"; item.detalhe = "O jogo não recebeu valor do dado do copo."; atualizarResultado(); return; }
-          item.valores = [{ lados: 20, v: v }];
-          item.total = v;
-          conferir(item);
-          atualizarResultado();
-        }, 60);
-      });
-    }, ms);
   }
 
   /* ---------- teste de justiça ---------- */
@@ -285,14 +234,14 @@
   }
 
   /* ---------- HTML ---------- */
-  var ROTULO_STATUS = { ok: "✔ confere", erro: "✘ diverge", aguardando: "⏳ aguardando", parcial: "• parcial", sem3d: "• sem 3D" };
+  var ROTULO_STATUS = { ok: "✔ lido do dado", erro: "✘ diverge", aguardando: "⏳ rolando", parcial: "• parcial", sem3d: "• sem 3D" };
 
   function htmlResultado() {
     var it = DD.hist[0], h = "";
     if (DD.texto) h += '<div class="dd-aviso">' + escHtml(DD.texto) + "</div>";
     if (!it) return h + '<div class="dd-vazio">Nenhuma rolagem ainda. Escolha os dados e toque em <b>Rolar</b>.</div>';
-    h += '<div class="dd-total"><small>' + escHtml(it.formula) + '</small><strong>' + it.total + '</strong></div><div class="dd-chips">';
-    it.valores.forEach(function (x) { h += '<span class="dd-chip"><small>d' + x.lados + "</small>" + x.v + "</span>"; });
+    h += '<div class="dd-total"><small>' + escHtml(it.formula) + '</small><strong>' + (it.total == null ? "⋯" : it.total) + '</strong></div><div class="dd-chips">';
+    it.valores.forEach(function (x) { h += '<span class="dd-chip' + (x.v == null ? " rolando" : "") + '"><small>d' + x.lados + "</small>" + (x.v == null ? "⋯" : x.v) + "</span>"; });
     if (it.mod) h += '<span class="dd-chip mod"><small>mod</small>' + (it.mod > 0 ? "+" : "") + it.mod + "</span>";
     h += '</div><div class="dd-status ' + it.status + '"><b>' + ROTULO_STATUS[it.status] + "</b> " + escHtml(it.detalhe) + "</div>";
     if (it.duracao) h += '<div class="dd-tempo">⏱ do lançamento até o último dado parar: <b>' + it.duracao.toFixed(1).replace(".", ",") + " s</b> (compare com o site que você quer imitar com um cronômetro)</div>";
@@ -302,7 +251,7 @@
   function htmlHistorico() {
     if (!DD.hist.length) return '<div class="dd-vazio">O histórico aparece aqui.</div>';
     return DD.hist.map(function (it) {
-      return '<div class="dd-linha"><span class="dd-hora">' + it.quando + '</span><span class="dd-f">' + escHtml(it.formula) + '</span><span class="dd-val">' + it.valores.map(function (x) { return x.v; }).join(" · ") + '</span><b>' + it.total + '</b><span class="dd-st ' + it.status + '" title="' + escHtml(it.detalhe) + '">' + ROTULO_STATUS[it.status] + (it.duracao ? " · " + it.duracao.toFixed(1).replace(".", ",") + " s" : "") + "</span></div>";
+      return '<div class="dd-linha"><span class="dd-hora">' + it.quando + '</span><span class="dd-f">' + escHtml(it.formula) + '</span><span class="dd-val">' + it.valores.map(function (x) { return x.v == null ? "⋯" : x.v; }).join(" · ") + '</span><b>' + (it.total == null ? "⋯" : it.total) + '</b><span class="dd-st ' + it.status + '" title="' + escHtml(it.detalhe) + '">' + ROTULO_STATUS[it.status] + (it.duracao ? " · " + it.duracao.toFixed(1).replace(".", ",") + " s" : "") + "</span></div>";
     }).join("");
   }
 
