@@ -45,7 +45,9 @@
     statsLados: 20,
     statsN: 2000,
     rodando: false,
-    texto: ""
+    texto: "",
+    alvo: "todos",
+    textoAp: ""
   };
 
   function api() { return window.Dados3D; }
@@ -233,6 +235,113 @@
       "var COPO = { vel: " + fx(c.COPO.vel) + ", sobe: " + fx(c.COPO.sobe) + ", giro: " + fx(c.COPO.giro) + " };";
   }
 
+
+  /* ---------- aparência dos dados ---------- */
+  var AP_NOMES = { todos: "Todos", 4: "d4", 6: "d6", 8: "d8", 10: "d10", 12: "d12", 20: "d20", 100: "d100" };
+  var AP_GRUPOS = [
+    { grupo: "Corpo do dado", campos: [
+      { k: "cor", t: "cor", nome: "Cor" },
+      { k: "opacidade", t: "n", nome: "Opacidade (baixe para vidro ou gema)", min: 0.3, max: 1, passo: 0.01 },
+      { k: "brilho", t: "n", nome: "Brilho do acabamento", min: 0, max: 1, passo: 0.01 },
+      { k: "metal", t: "n", nome: "Efeito metálico", min: 0, max: 1, passo: 0.01 },
+      { k: "contraste", t: "n", nome: "Contraste da luz e sombra", min: 0.15, max: 1, passo: 0.01 }
+    ] },
+    { grupo: "Textura", campos: [
+      { k: "textura", t: "sel", nome: "Textura", opcoes: [["nenhuma", "Nenhuma (liso)"], ["granito", "Granito / pontilhado"], ["marmore", "Mármore"], ["galaxia", "Galáxia"], ["listras", "Listras"], ["carbono", "Fibra de carbono"], ["madeira", "Madeira"], ["lava", "Lava / rachaduras"]] },
+      { k: "corTextura", t: "cor", nome: "Cor da textura" },
+      { k: "intensidadeTextura", t: "n", nome: "Intensidade da textura", min: 0, max: 1, passo: 0.01 },
+      { k: "escalaTextura", t: "n", nome: "Tamanho da textura", min: 0.4, max: 3, passo: 0.05 }
+    ] },
+    { grupo: "Números", campos: [
+      { k: "corNumero", t: "cor", nome: "Cor do número" },
+      { k: "contornoNumero", t: "cor", nome: "Cor do contorno" },
+      { k: "espNumero", t: "n", nome: "Espessura do contorno", min: 0, max: 5, passo: 0.1 },
+      { k: "tamNumero", t: "n", nome: "Tamanho do número", min: 0.6, max: 1.6, passo: 0.01 },
+      { k: "brilhoNumero", t: "n", nome: "Brilho do número (neon)", min: 0, max: 1, passo: 0.01 },
+      { k: "sombraNumero", t: "chk", nome: "Sombra atrás do número" },
+      { k: "fonte", t: "sel", nome: "Fonte (varia conforme o aparelho)", opcoes: [["sans", "Moderna"], ["serif", "Clássica"], ["mono", "Máquina de escrever"], ["cursiva", "Cursiva"], ["impacto", "Impacto"], ["gotica", "Gótica"]] }
+    ] },
+    { grupo: "Arestas", campos: [
+      { k: "aresta", t: "cor", nome: "Cor da aresta" },
+      { k: "espAresta", t: "n", nome: "Espessura da aresta", min: 0, max: 4, passo: 0.1 },
+      { k: "alphaAresta", t: "n", nome: "Opacidade da aresta", min: 0, max: 1, passo: 0.01 }
+    ] }
+  ];
+
+  function apApi() { return api() && api().aparencia ? api().aparencia : null; }
+  function apChaveLeitura() { return DD.alvo === "todos" ? "20" : String(DD.alvo); }
+  function apSkin() { var a = apApi(); return a ? a.atual()[apChaveLeitura()] : null; }
+
+  function htmlAparencia() {
+    var a = apApi();
+    if (!a) return '<div class="dd-vazio">Módulo de dados 3D não carregado.</div>';
+    var sk = apSkin(), h = "";
+    h += '<div class="dd-alvos">' + ["todos", 4, 6, 8, 10, 12, 20, 100].map(function (k) {
+      return '<button class="dd-alvo' + (String(DD.alvo) === String(k) ? " on" : "") + '" onclick="dd.alvo(\'' + k + '\')">' + AP_NOMES[k] + "</button>";
+    }).join("") + '</div>';
+    h += '<canvas id="dd-amostra" class="dd-amostra" height="130" onclick="dd.alvoClique(event)" title="Toque em um dado para editar só ele"></canvas>';
+    h += '<h4>Predefinidos</h4><div class="dd-pres">' + a.predefinidos().map(function (p) {
+      var cor = p.skin ? p.skin.cor : "#888888";
+      return '<button class="btn alt dd-pre" onclick="dd.preset(\'' + p.id + '\')"><i class="dd-amo" style="background:' + cor + '"></i>' + escHtml(p.nome) + "</button>";
+    }).join("") + "</div>";
+    h += '<div class="dd-ap-grade">';
+    AP_GRUPOS.forEach(function (g) {
+      h += '<div class="dd-grupo"><h4>' + g.grupo + "</h4>";
+      g.campos.forEach(function (c) {
+        var v = sk[c.k];
+        if (c.t === "cor") h += '<label class="dd-linha-ap"><span>' + c.nome + '</span><input type="color" id="ap-' + c.k + '" value="' + v + '" oninput="dd.ap(\'' + c.k + "','cor')\"></label>";
+        else if (c.t === "chk") h += '<label class="dd-linha-ap"><span>' + c.nome + '</span><input type="checkbox" id="ap-' + c.k + '"' + (v ? " checked" : "") + " onchange=\"dd.ap('" + c.k + "','chk')\"></label>";
+        else if (c.t === "sel") h += '<label class="dd-linha-ap"><span>' + c.nome + '</span><select id="ap-' + c.k + '" onchange="dd.ap(\'' + c.k + "','sel')\">" + c.opcoes.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>";
+        else h += '<label class="dd-slider"><span>' + c.nome + ' <b id="ap-v-' + c.k + '">' + fmt(v) + '</b></span><input type="range" id="ap-' + c.k + '" min="' + c.min + '" max="' + c.max + '" step="' + c.passo + '" value="' + v + '" oninput="dd.ap(\'' + c.k + "','n')\"></label>";
+      });
+      if (g.grupo === "Textura") h += '<div class="dd-acoes"><button class="btn alt" onclick="dd.semente()">Nova variação da textura</button></div>';
+      h += "</div>";
+    });
+    h += "</div>";
+    h += '<div class="dd-acoes"><button class="btn alt" onclick="dd.apPadrao()">Restaurar aparência padrão</button><button class="btn alt" onclick="dd.apExportar()">Exportar</button><button class="btn alt" onclick="dd.apImportar()">Importar</button></div>';
+    h += '<textarea id="dd-ap-texto" class="dd-config" rows="3" placeholder="Para importar, cole aqui o texto exportado e toque em Importar." style="display:none"></textarea><div id="dd-ap-msg" class="dd-dica"></div>';
+    return h;
+  }
+
+  function apSincronizar() {
+    var sk = apSkin();
+    if (!sk) return;
+    AP_GRUPOS.forEach(function (g) {
+      g.campos.forEach(function (c) {
+        var el = document.getElementById("ap-" + c.k), lab = document.getElementById("ap-v-" + c.k);
+        if (!el) return;
+        if (c.t === "chk") el.checked = !!sk[c.k]; else el.value = sk[c.k];
+        if (lab) lab.textContent = fmt(sk[c.k]);
+      });
+    });
+  }
+
+  /* Prévia ao vivo: os 7 dados girando com a aparência atual (para quando a página sai da tela). */
+  var AMOSTRA = { raf: 0 };
+  function iniciarAmostra() {
+    window.cancelAnimationFrame(AMOSTRA.raf);
+    var a = apApi();
+    (function quadro(t) {
+      var cv = document.getElementById("dd-amostra");
+      if (!cv || !a) return;
+      var dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 600, h = 130;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      var g = cv.getContext("2d");
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      var cel = w / 7, R = Math.max(18, Math.min(cel * 0.36, 44));
+      a.chaves().forEach(function (k, i) {
+        if (DD.alvo !== "todos" && String(DD.alvo) !== k) { g.globalAlpha = 0.45; }
+        a.desenharAmostra(g, k, cel * i + cel / 2, h / 2 + 4, R, t / 1000 * 0.7 + i * 0.6);
+        g.globalAlpha = 1;
+        if (String(DD.alvo) === k) { g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.5; g.beginPath(); g.arc(cel * i + cel / 2, h / 2 + 4, R * 1.12, 0, 6.2832); g.stroke(); }
+      });
+      AMOSTRA.raf = window.requestAnimationFrame(quadro);
+    })(0);
+  }
+
+  function apMensagem(t) { var m = document.getElementById("dd-ap-msg"); if (m) m.textContent = t; }
+
   /* ---------- HTML ---------- */
   var ROTULO_STATUS = { ok: "✔ lido do dado", erro: "✘ diverge", aguardando: "⏳ rolando", parcial: "• parcial", sem3d: "• sem 3D" };
 
@@ -268,6 +377,7 @@
     var opcoesD = LADOS.map(function (l) { return '<option value="' + l + '"' + (l === DD.statsLados ? " selected" : "") + ">" + nomeDado(l) + "</option>"; }).join("");
     var pre = PREDEFINIDOS.map(function (p, i) { return '<button class="btn alt dd-pre" onclick="dd.pre(' + i + ')">' + escHtml(p.nome) + "</button>"; }).join("");
     var h = '<div class="dd-pagina"><div class="catalog-head"><div><h2>Dados</h2><p>Laboratório dos dados 3D: role, confira o resultado com a face na tela, teste a justiça e ajuste a física ao vivo.</p></div><span class="card-tag">' + (d3 ? "3D ativo" : "3D desligado") + "</span></div>" + aviso +
+      '<section class="panel dd-card dd-aparencia"><h3>Aparência dos dados</h3><p class="dd-dica">Crie dados diferentes: cor, textura, brilho e números. As mudanças valem para todos os dados do app e ficam salvas neste navegador.</p><div id="dd-aparencia">' + htmlAparencia() + '</div></section>' +
       '<div class="dd-colunas"><div class="dd-col">' +
       '<section class="panel dd-card"><h3>Rolar</h3><div class="dd-seletor">' + htmlSeletor() + '</div><div class="dd-acoes"><label>Modificador <input type="number" id="dd-mod" value="' + DD.mod + '" oninput="dd.setMod(this.value)"></label><button class="btn" onclick="dd.rolar()">Rolar</button><button class="btn alt" onclick="dd.limpar()">Zerar</button><button class="btn alt" onclick="dd.copo()" title="O mesmo caminho do dado agitado das perícias">Dado do copo (3 s)</button></div><div class="dd-pres">' + pre + "</div></section>" +
       '<section class="panel dd-card"><h3>Resultado</h3><div id="dd-resultado">' + htmlResultado() + "</div></section>" +
@@ -278,6 +388,7 @@
       "</div></div></div>";
     document.getElementById("app").innerHTML = h;
     if (typeof renderModal === "function") renderModal();
+    iniciarAmostra();
   }
 
   /* ---------- atualizações parciais (não recriam a página) ---------- */
@@ -357,5 +468,62 @@
       try { if (navigator.clipboard) navigator.clipboard.writeText(t); } catch (e) { /* o texto fica na caixa */ }
     }
   };
+  var APCTL = {
+    alvo: function (k) {
+      DD.alvo = k;
+      var c = document.getElementById("dd-aparencia");
+      if (c) { c.innerHTML = htmlAparencia(); iniciarAmostra(); }
+    },
+    alvoClique: function (ev) {
+      var cv = document.getElementById("dd-amostra");
+      if (!cv) return;
+      var r = cv.getBoundingClientRect(), i = Math.max(0, Math.min(6, Math.floor((ev.clientX - r.left) / (r.width / 7))));
+      APCTL.alvo(apApi().chaves()[i]);
+    },
+    preset: function (id) {
+      var a = apApi();
+      if (!a) return;
+      a.aplicarPredefinido(id, DD.alvo);
+      apSincronizar();
+    },
+    ap: function (campo, tipo) {
+      var a = apApi(), el = document.getElementById("ap-" + campo);
+      if (!a || !el) return;
+      var v = tipo === "chk" ? el.checked : (tipo === "n" ? parseFloat(el.value) : el.value), o = {};
+      o[campo] = v;
+      a.definir(DD.alvo, o);
+      var lab = document.getElementById("ap-v-" + campo);
+      if (lab && tipo === "n") lab.textContent = fmt(v);
+    },
+    semente: function () {
+      var a = apApi();
+      if (a) a.definir(DD.alvo, { semente: 1 + Math.floor(Math.random() * 99998) });
+    },
+    apPadrao: function () {
+      var a = apApi();
+      if (!a) return;
+      a.restaurar();
+      apSincronizar();
+      apMensagem("Aparência restaurada ao padrão.");
+    },
+    apExportar: function () {
+      var a = apApi(), ta = document.getElementById("dd-ap-texto");
+      if (!a || !ta) return;
+      ta.style.display = "block";
+      ta.value = a.exportar();
+      ta.select();
+      try { if (navigator.clipboard) navigator.clipboard.writeText(ta.value); } catch (e) { /* o texto fica na caixa */ }
+      apMensagem("Texto exportado (copiado, se o navegador permitir). Guarde para recriar estes dados depois.");
+    },
+    apImportar: function () {
+      var a = apApi(), ta = document.getElementById("dd-ap-texto");
+      if (!a || !ta) return;
+      if (ta.style.display === "none") { ta.style.display = "block"; apMensagem("Cole o texto exportado na caixa e toque em Importar de novo."); return; }
+      var ok = ta.value.trim() && a.importar(ta.value);
+      apMensagem(ok ? "Aparência importada." : "Texto inválido: nada foi alterado.");
+      if (ok) apSincronizar();
+    }
+  };
+  Object.keys(APCTL).forEach(function (k) { window.dd[k] = APCTL[k]; });
   window.renderDicePage = renderDicePage;
 })();

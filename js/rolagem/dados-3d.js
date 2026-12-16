@@ -1,9 +1,17 @@
 (function () {
   if (window.Dados3D) return;
   var PHI = (1 + Math.sqrt(5)) / 2;
-  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.35, MU = 0.5, REST_P = 0.35, MU_P = 0, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 0.2;
-  var LANCE = { vel: [0.5, 2], altura: [0.1, 0.3], sobe: [0.1, 0.5], giro: [0, 20] };
-  var COPO = { vel: [0.5, 1.5], sobe: [0.1, 0.5], giro: [0, 5] };
+  /* Física real (valores medidos/validados em literatura sobre dados):
+     - restituição 0,5 e atrito dinâmico 0,29 medidos para plástico impresso em MDF; dados de resina quicam um
+       pouco mais, então usamos 0,75 (impactos rápidos; cai a zero nos lentos, como na realidade).
+       Atrito do chão 0,05, perto do quase liso (0,01) dos rolers de dados em Cannon.js: o dado ricocheteia na
+       bandeja e leva ~2,5 s para parar, como nesses rolers. Paredes (bandeja): quique 0,95 e atrito 0,02;
+     - arremesso com giro de dezenas de rad/s e altura de queda de 10 a 40 cm;
+     - resistência do ar desprezível. Unidades em pixels, escala pelo tamanho real do dado (~14 mm). */
+  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.75, MU = 0.05, REST_P = 0.95, MU_P = 0.02, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 1;
+  /* Faixas sorteadas a cada arremesso: vel (m/s horizontal), altura (m), sobe (m/s para cima), giro (rad/s). */
+  var LANCE = { vel: [1.0, 2.6], altura: [0.15, 0.35], sobe: [0, 1.5], giro: [40, 140] };
+  var COPO = { vel: [0.8, 2.2], sobe: [0.8, 2.0], giro: [40, 140] };
   var MAX_DICE = 26;
   var seqDado = 0, cv = null, cx = null, dice = [], posAtivas = [], raf = null, last = 0, W = 0, H = 0, dpr = 1;
   var fila = [], atual = null, lote = [], loteAgendado = false, previstos = [], aguardando = [], origemFn = null, lancadorId = null, flushTimer = null;
@@ -470,14 +478,203 @@
     aplicarFrame(d, i, pos - i);
   }
 
+  /* ================= APARÊNCIA: cor, textura, acabamento e números ================= */
+  var CHAVES = ["4", "6", "8", "10", "12", "20", "100"];
+  var FONTES = {
+    sans: '700 {s}px Roboto, Arial, sans-serif',
+    serif: '700 {s}px Georgia, "Times New Roman", serif',
+    mono: '700 {s}px "Courier New", monospace',
+    cursiva: 'italic 700 {s}px "Brush Script MT", "Segoe Script", cursive',
+    impacto: '400 {s}px Impact, "Arial Black", sans-serif',
+    gotica: '700 {s}px "Old English Text MT", "UnifrakturCook", Georgia, serif'
+  };
+  var TEXTURAS = ["nenhuma", "granito", "marmore", "galaxia", "listras", "carbono", "madeira", "lava"];
+  var CAMPOS = {
+    cor: "hex", corNumero: "hex", contornoNumero: "hex", aresta: "hex", corTextura: "hex",
+    espNumero: [0, 5], brilhoNumero: [0, 1], tamNumero: [0.6, 1.6], brilho: [0, 1], metal: [0, 1], contraste: [0.15, 1],
+    opacidade: [0.3, 1], intensidadeTextura: [0, 1], escalaTextura: [0.4, 3], espAresta: [0, 4], alphaAresta: [0, 1], semente: [1, 99999],
+    sombraNumero: "bool", fonte: FONTES, textura: TEXTURAS.reduce(function (o, t) { o[t] = 1; return o; }, {})
+  };
+  var SKIN_ARMAZEM = "rpg-dados-aparencia-v1";
+  var SKINS = {}, COMP = {}, TEXC = {};
+
+  function hexRgb(h) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(h || "");
+    var n = m ? parseInt(m[1], 16) : 0;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function rgbHex(c) {
+    return "#" + [0, 1, 2].map(function (i) { return ("0" + Math.max(0, Math.min(255, Math.round(c[i]))).toString(16)).slice(-2); }).join("");
+  }
+  function misturar(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function rgba(c, a) { return "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + a + ")"; }
+  function chaveSkin(kind) { return kind === "tens" || kind === "units" ? "100" : String(kind); }
+
+  function skinPadrao(chave) {
+    var c = chave === "100" ? COLORS.tens : COLORS[Number(chave)];
+    return {
+      cor: rgbHex(c), corNumero: "#ffffff", contornoNumero: "#000000", espNumero: 0, sombraNumero: true, brilhoNumero: 0, tamNumero: 1, fonte: "sans",
+      brilho: 0, metal: 0, contraste: 0.58, opacidade: 1,
+      textura: "nenhuma", corTextura: "#ffffff", intensidadeTextura: 0.55, escalaTextura: 1, semente: 7,
+      aresta: "#000000", espAresta: 1.3, alphaAresta: 0.55
+    };
+  }
+
+  /* Valida um objeto de aparência (parcial) sobre uma base; campos desconhecidos ou inválidos são ignorados. */
+  function limparSkin(entrada, base) {
+    var out = JSON.parse(JSON.stringify(base));
+    if (!entrada || typeof entrada !== "object") return out;
+    Object.keys(CAMPOS).forEach(function (k) {
+      if (!(k in entrada)) return;
+      var tipo = CAMPOS[k], v = entrada[k];
+      if (tipo === "hex") { if (/^#[0-9a-f]{6}$/i.test(v)) out[k] = String(v).toLowerCase(); }
+      else if (tipo === "bool") out[k] = !!v;
+      else if (Array.isArray(tipo)) { v = Number(v); if (isFinite(v)) out[k] = Math.max(tipo[0], Math.min(tipo[1], v)); }
+      else if (typeof tipo === "object" && !Array.isArray(tipo)) { if (Object.prototype.hasOwnProperty.call(tipo, v)) out[k] = v; }
+    });
+    TEXTURAS.indexOf(out.textura) < 0 && (out.textura = "nenhuma");
+    return out;
+  }
+
+  function salvarSkins() { try { window.localStorage.setItem(SKIN_ARMAZEM, JSON.stringify(SKINS)); } catch (e) { /* sem armazenamento: vale só nesta sessão */ } }
+  function iniciarSkins() {
+    CHAVES.forEach(function (k) { SKINS[k] = skinPadrao(k); });
+    try {
+      var t = window.localStorage.getItem(SKIN_ARMAZEM), o = t ? JSON.parse(t) : null;
+      if (o) CHAVES.forEach(function (k) { if (o[k]) SKINS[k] = limparSkin(o[k], skinPadrao(k)); });
+    } catch (e) { /* aparência salva inválida: usa o padrão */ }
+  }
+  iniciarSkins();
+
+  function compilada(kind) {
+    var k = chaveSkin(kind), sk = SKINS[k];
+    if (COMP[k] && COMP[k].ref === sk) return COMP[k].c;
+    var rgb = hexRgb(sk.cor);
+    var c = {
+      rgb: rgb, claro: misturar(rgb, [255, 255, 255], 0.45), escuro: misturar(rgb, [0, 0, 0], 0.5),
+      num: hexRgb(sk.corNumero), cont: hexRgb(sk.contornoNumero), ar: hexRgb(sk.aresta), tx: hexRgb(sk.corTextura),
+      opac: sk.opacidade, trans: sk.opacidade < 0.98, brilho: sk.brilho, metal: sk.metal, contraste: sk.contraste,
+      tex: sk.textura, intTex: sk.intensidadeTextura, escTex: sk.escalaTextura, semente: sk.semente,
+      espNum: sk.espNumero, brNum: sk.brilhoNumero, tamNum: sk.tamNumero, sombra: sk.sombraNumero, fonte: FONTES[sk.fonte] || FONTES.sans,
+      espAr: sk.espAresta, alAr: sk.alphaAresta
+    };
+    c.chaveTex = [sk.textura, sk.cor, sk.corTextura, sk.semente].join("|");
+    COMP[k] = { ref: sk, c: c };
+    return c;
+  }
+
+  /* ---- texturas geradas por código (repetem sem emenda; a semente muda a variação) ---- */
+  function mulberry(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function gerarTextura(c) {
+    var T = 256, cv = document.createElement("canvas");
+    cv.width = cv.height = T;
+    var g = cv.getContext("2d"), r = mulberry(c.semente), L = c.claro, D = c.escuro, X = c.tx, i, k;
+    function envolver(fn) {
+      for (var ox = -T; ox <= T; ox += T) for (var oy = -T; oy <= T; oy += T) { g.save(); g.translate(ox, oy); fn(); g.restore(); }
+    }
+    function veio(passos, ang0, passo, curva) {
+      var x = r() * T, y = r() * T, a = ang0, pts = [[x, y]];
+      for (var s2 = 0; s2 < passos; s2++) { a += (r() - 0.5) * curva; x += Math.cos(a) * passo; y += Math.sin(a) * passo; pts.push([x, y]); }
+      return pts;
+    }
+    function tracar(pts) { g.beginPath(); pts.forEach(function (p, j) { if (j) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.stroke(); }
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    if (c.tex === "granito") {
+      for (i = 0; i < 1000; i++) {
+        var gx = r() * T, gy = r() * T, gr = 0.5 + r() * 1.9, gc = r() < 0.5 ? L : (r() < 0.5 ? D : X), ga = 0.25 + r() * 0.45;
+        envolver(function () { g.fillStyle = rgba(gc, ga); g.beginPath(); g.arc(gx, gy, gr, 0, 6.2832); g.fill(); });
+      }
+    } else if (c.tex === "marmore") {
+      for (i = 0; i < 12; i++) {
+        var pts = veio(70, r() * 6.28, 7, 0.9), w = 1.2 + r() * 2.4;
+        envolver(function () { g.strokeStyle = rgba(X, 0.18); g.lineWidth = w * 4.5; tracar(pts); g.strokeStyle = rgba(X, 0.8); g.lineWidth = w; tracar(pts); });
+      }
+    } else if (c.tex === "galaxia") {
+      for (i = 0; i < 7; i++) {
+        var bx = r() * T, by = r() * T, br = 45 + r() * 70, bc = misturar(X, i % 2 ? L : D, r() * 0.7);
+        envolver(function () { var gr2 = g.createRadialGradient(bx, by, 0, bx, by, br); gr2.addColorStop(0, rgba(bc, 0.5)); gr2.addColorStop(1, rgba(bc, 0)); g.fillStyle = gr2; g.beginPath(); g.arc(bx, by, br, 0, 6.2832); g.fill(); });
+      }
+      for (i = 0; i < 240; i++) {
+        var sx = r() * T, sy = r() * T, sr = 0.4 + r() * 0.9, sa = 0.4 + r() * 0.6;
+        envolver(function () { g.fillStyle = "rgba(255,255,255," + sa + ")"; g.beginPath(); g.arc(sx, sy, sr, 0, 6.2832); g.fill(); });
+      }
+      for (i = 0; i < 12; i++) {
+        var hx = r() * T, hy = r() * T;
+        envolver(function () { g.shadowColor = "rgba(255,255,255,0.9)"; g.shadowBlur = 6; g.fillStyle = "#fff"; g.beginPath(); g.arc(hx, hy, 1.6, 0, 6.2832); g.fill(); g.shadowBlur = 0; });
+      }
+    } else if (c.tex === "listras") {
+      g.strokeStyle = rgba(X, 0.55);
+      g.lineWidth = 9;
+      for (k = -16; k <= 24; k++) { g.beginPath(); g.moveTo(k * 32, 0); g.lineTo(k * 32 - T, T); g.stroke(); }
+      g.strokeStyle = rgba(D, 0.3);
+      g.lineWidth = 2;
+      for (k = -16; k <= 24; k++) { g.beginPath(); g.moveTo(k * 32 + 16, 0); g.lineTo(k * 32 + 16 - T, T); g.stroke(); }
+    } else if (c.tex === "carbono") {
+      for (i = 0; i < 32; i++) for (k = 0; k < 32; k++) {
+        var horiz = (i + k) % 2 === 0, gr3 = horiz ? g.createLinearGradient(0, k * 8, 0, k * 8 + 8) : g.createLinearGradient(i * 8, 0, i * 8 + 8, 0);
+        gr3.addColorStop(0, "rgba(0,0,0,0.6)"); gr3.addColorStop(0.5, "rgba(255,255,255,0.22)"); gr3.addColorStop(1, "rgba(0,0,0,0.6)");
+        g.fillStyle = gr3;
+        g.fillRect(i * 8, k * 8, 8, 8);
+      }
+    } else if (c.tex === "madeira") {
+      for (i = 0; i < 46; i++) {
+        var y0 = i * 5.6 + r() * 2, k1 = 1 + Math.floor(r() * 3), k2 = 3 + Math.floor(r() * 4), p1 = r() * 6.28, p2 = r() * 6.28, a1 = 2 + r() * 4, a2 = 1 + r() * 3, lw = 0.8 + r() * 2.2, la = 0.12 + r() * 0.3;
+        g.strokeStyle = rgba(D, la);
+        g.lineWidth = lw;
+        g.beginPath();
+        for (var xx = 0; xx <= T; xx += 4) {
+          var yy = y0 + Math.sin(6.2832 * k1 * xx / T + p1) * a1 + Math.sin(6.2832 * k2 * xx / T + p2) * a2;
+          if (xx) g.lineTo(xx, yy); else g.moveTo(xx, yy);
+        }
+        g.stroke();
+      }
+      for (i = 0; i < 3; i++) {
+        var nx = r() * T, ny = r() * T;
+        for (k = 1; k <= 4; k++) { (function (kk) { envolver(function () { g.strokeStyle = rgba(D, 0.28); g.lineWidth = 1.2; g.beginPath(); g.ellipse(nx, ny, 5 * kk, 3 * kk, 0, 0, 6.2832); g.stroke(); }); })(k); }
+      }
+    } else if (c.tex === "lava") {
+      g.fillStyle = rgba(D, 0.6);
+      g.fillRect(0, 0, T, T);
+      for (i = 0; i < 9; i++) {
+        var pv = veio(60, r() * 6.28, 8, 1.1), wl = 1.6 + r() * 2.6;
+        envolver(function () { g.shadowColor = rgba(X, 1); g.shadowBlur = 9; g.strokeStyle = rgba(X, 0.95); g.lineWidth = wl; tracar(pv); g.shadowBlur = 0; });
+      }
+    }
+    return cv;
+  }
+
+  var PADROES_CTX = typeof WeakMap === "function" ? new WeakMap() : null;
+  function padraoDe(c) {
+    var k = c.chaveTex;
+    if (!TEXC[k]) TEXC[k] = gerarTextura(c);
+    var mapa = PADROES_CTX ? PADROES_CTX.get(cx) : null;
+    if (!mapa) { mapa = {}; if (PADROES_CTX) PADROES_CTX.set(cx, mapa); }
+    if (!mapa[k]) mapa[k] = cx.createPattern(TEXC[k], "repeat");
+    return mapa[k];
+  }
+
+  var LUZ = norm(LIGHT), MEIO = norm([LUZ[0], LUZ[1], LUZ[2] + 1]);
+
   function render(d) {
     if (Date.now() < d.t0) return;
+    var c = compilada(d.kind);
     var hm = d.h / (d.R / DIE_M), S = d.R / (1 - Math.min(0.6, hm / 1.1)), px = d.x;
     /* a elevação nunca empurra o dado para fora do topo da tela */
     var py = d.y - Math.min(d.h * 0.2, Math.max(0, d.y - S - 4));
     cx.save();
     cx.globalAlpha = d.alpha;
-    cx.fillStyle = "rgba(0,0,0," + Math.max(0.1, 0.38 - hm * 0.6) + ")";
+    cx.fillStyle = "rgba(0,0,0," + Math.max(0.1, 0.38 - hm * 0.6) * (c.trans ? 0.6 + 0.4 * c.opac : 1) + ")";
     cx.beginPath();
     cx.ellipse(d.x + 4 + d.h * 0.05, d.y + 7 + d.h * 0.05, d.R * 0.95, d.R * 0.8, 0, 0, Math.PI * 2);
     cx.fill();
@@ -485,61 +682,108 @@
     var list = [];
     d.shape.faces.forEach(function (f, fi) {
       var n = rot(d.q, f.n);
-      if (n[2] > 0) list.push({ f: f, n: n, fi: fi });
+      if (n[2] > 0 || c.trans) list.push({ f: f, n: n, fi: fi });
     });
     list.sort(function (a, b) { return a.n[2] - b.n[2]; });
+    var pat = c.tex !== "nenhuma" && c.intTex > 0 ? padraoDe(c) : null;
     list.forEach(function (it) {
-      var f = it.f, n = it.n;
-      var l = Math.max(0, dot(n, norm(LIGHT)));
-      var br = 0.42 + 0.58 * l;
-      cx.beginPath();
-      f.idx.forEach(function (vi, k) {
-        var x = px + vs[vi][0] * S, y = py + vs[vi][1] * S;
-        if (k === 0) cx.moveTo(x, y);
-        else cx.lineTo(x, y);
-      });
-      cx.closePath();
-      cx.fillStyle = "rgb(" + Math.round(d.color[0] * br) + "," + Math.round(d.color[1] * br) + "," + Math.round(d.color[2] * br) + ")";
+      var f = it.f, n = it.n, frente = n[2] > 0;
+      var l = Math.max(0, dot(n, LUZ));
+      var br = (1 - c.contraste) + c.contraste * l;
+      if (!frente) br *= 0.55;
+      var col = [c.rgb[0] * br, c.rgb[1] * br, c.rgb[2] * br];
+      if (c.metal > 0) {
+        var env = 0.3 + 0.7 * Math.abs(Math.sin(dot(n, [0.32, -0.82, 0.47]) * 3.3));
+        col = misturar(col, [c.claro[0] * env * 1.15, c.claro[1] * env * 1.15, c.claro[2] * env * 1.15], c.metal * 0.6);
+      }
+      var path = function () {
+        cx.beginPath();
+        f.idx.forEach(function (vi, k) {
+          var x = px + vs[vi][0] * S, y = py + vs[vi][1] * S;
+          if (k === 0) cx.moveTo(x, y);
+          else cx.lineTo(x, y);
+        });
+        cx.closePath();
+      };
+      path();
+      cx.fillStyle = rgba(col, frente ? c.opac : c.opac * 0.6);
       cx.fill();
-      cx.strokeStyle = "rgba(0,0,0,0.55)";
-      cx.lineWidth = 1.3;
-      cx.lineJoin = "round";
-      cx.stroke();
+      if (frente && pat) {
+        var uu = rot(d.q, f.u), vv = rot(d.q, f.v), cc = rot(d.q, f.c), gk = c.escTex / 40, ox = (it.fi * 61) % 256, oy = (it.fi * 97) % 256;
+        cx.save();
+        cx.transform(uu[0] * S, uu[1] * S, vv[0] * S, vv[1] * S, px + cc[0] * S, py + cc[1] * S);
+        cx.scale(gk, gk);
+        cx.translate(-ox, -oy);
+        cx.beginPath();
+        f.idx.forEach(function (vi, k) {
+          var pv = sub(d.shape.verts[vi], f.c), lx = dot(pv, f.u) / gk + ox, ly = dot(pv, f.v) / gk + oy;
+          if (k === 0) cx.moveTo(lx, ly);
+          else cx.lineTo(lx, ly);
+        });
+        cx.closePath();
+        cx.globalAlpha = d.alpha * c.intTex * Math.min(1, 0.4 + c.opac);
+        cx.fillStyle = pat;
+        cx.fill();
+        cx.restore();
+      }
+      if (frente && c.brilho > 0) {
+        var sp = Math.pow(Math.max(0, dot(n, MEIO)), 16 + 100 * c.brilho);
+        if (sp > 0.015) {
+          var fc = rot(d.q, f.c), hx = px + fc[0] * S + LUZ[0] * S * 0.14, hy = py + fc[1] * S + LUZ[1] * S * 0.14, hr = S * (0.3 + 0.3 * (1 - c.brilho * 0.5));
+          var gr = cx.createRadialGradient(hx, hy, 0, hx, hy, hr);
+          var tint = c.metal > 0 ? misturar([255, 255, 255], c.claro, c.metal * 0.7) : [255, 255, 255];
+          gr.addColorStop(0, rgba(tint, Math.min(0.95, sp * c.brilho * 1.1)));
+          gr.addColorStop(1, rgba(tint, 0));
+          cx.save();
+          path();
+          cx.clip();
+          cx.fillStyle = gr;
+          cx.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
+          cx.restore();
+        }
+      }
+      path();
+      if (c.espAr > 0 && c.alAr > 0) {
+        cx.strokeStyle = rgba(c.ar, c.alAr);
+        cx.lineWidth = c.espAr;
+        cx.lineJoin = "round";
+        cx.stroke();
+      }
+      if (!frente) return;
+      var texto = function (rotulo, alfa) {
+        cx.font = c.fonte.replace("{s}", d.shape.fs * c.tamNum);
+        cx.textAlign = "center";
+        cx.textBaseline = "middle";
+        if (c.brNum > 0) { cx.shadowColor = rgba(c.num, 0.95); cx.shadowBlur = 3 + 12 * c.brNum; }
+        else if (c.sombra) { cx.shadowColor = "rgba(0,0,0,0.6)"; cx.shadowBlur = 2; }
+        if (c.espNum > 0) { cx.lineWidth = c.espNum / S; cx.lineJoin = "round"; cx.strokeStyle = rgba(c.cont, alfa); cx.strokeText(rotulo, 0, 0); }
+        cx.fillStyle = rgba(c.num, alfa);
+        cx.fillText(rotulo, 0, 0);
+      };
       if (d.shape.vlabels) {
         if (n[2] > 0.12) {
           var vl = d.vl || d.shape.vlabels;
           f.idx.forEach(function (vi) {
-            var vv = d.shape.verts[vi], dirv = norm(sub(vv, f.c));
-            var P = rot(d.q, add(f.c, mul(sub(vv, f.c), 0.5)));
+            var vv2 = d.shape.verts[vi], dirv = norm(sub(vv2, f.c));
+            var P = rot(d.q, add(f.c, mul(sub(vv2, f.c), 0.5)));
             var V2 = mul(dirv, -1), U = rot(d.q, cross(V2, f.n)), V = rot(d.q, V2);
             cx.save();
             cx.transform(U[0] * S, U[1] * S, V[0] * S, V[1] * S, px + P[0] * S, py + P[1] * S);
-            cx.font = "700 " + d.shape.fs + "px Roboto, Arial, sans-serif";
-            cx.textAlign = "center";
-            cx.textBaseline = "middle";
-            cx.fillStyle = "rgba(255,255,255," + Math.min(1, n[2] * 3) + ")";
-            cx.shadowColor = "rgba(0,0,0,0.6)";
-            cx.shadowBlur = 2;
-            cx.fillText(vl[vi], 0, 0);
+            texto(vl[vi], Math.min(1, n[2] * 3));
             cx.restore();
           });
         }
       } else if (n[2] > 0.3) {
-        var u = rot(d.q, f.u), v = rot(d.q, f.v), c = rot(d.q, f.c);
+        var u = rot(d.q, f.u), v = rot(d.q, f.v), cp = rot(d.q, f.c);
         cx.save();
-        cx.transform(u[0] * S, u[1] * S, v[0] * S, v[1] * S, px + c[0] * S, py + c[1] * S);
-        cx.font = "700 " + d.shape.fs + "px Roboto, Arial, sans-serif";
-        cx.textAlign = "center";
-        cx.textBaseline = "middle";
-        cx.fillStyle = "rgba(255,255,255," + Math.min(1, n[2] * 1.4) + ")";
-        cx.shadowColor = "rgba(0,0,0,0.6)";
-        cx.shadowBlur = 2;
-        cx.fillText(d.fl ? d.fl[it.fi] : f.label, 0, 0);
+        cx.transform(u[0] * S, u[1] * S, v[0] * S, v[1] * S, px + cp[0] * S, py + cp[1] * S);
+        texto(d.fl ? d.fl[it.fi] : f.label, Math.min(1, n[2] * 1.4));
         cx.restore();
       }
     });
     cx.restore();
   }
+
 
   function iniciarEtapa() {
     atual = fila.shift() || null;
@@ -798,6 +1042,67 @@
     return acc;
   }
 
+  /* ---- Aparência: API usada pela aba "Dados" ---- */
+  var PREDEFINIDOS = [
+    { id: "classico", nome: "Clássico" },
+    { id: "rubi", nome: "Rubi", skin: { cor: "#b3122a", opacidade: 0.82, brilho: 0.9, contraste: 0.7, corNumero: "#ffe9ec", aresta: "#5a0010", alphaAresta: 0.7, brilhoNumero: 0.15 } },
+    { id: "esmeralda", nome: "Esmeralda", skin: { cor: "#0f9d58", opacidade: 0.8, brilho: 0.9, contraste: 0.7, corNumero: "#ffe9a8", aresta: "#064d2a", alphaAresta: 0.7 } },
+    { id: "safira", nome: "Safira", skin: { cor: "#1d4ed8", opacidade: 0.8, brilho: 0.9, contraste: 0.7, corNumero: "#e0f0ff", aresta: "#0a2470", alphaAresta: 0.7 } },
+    { id: "obsidiana", nome: "Obsidiana", skin: { cor: "#14141c", brilho: 1, contraste: 0.75, corNumero: "#c08cff", brilhoNumero: 0.6, textura: "galaxia", corTextura: "#5b3aa8", intensidadeTextura: 0.4, escalaTextura: 1.3, aresta: "#000000", alphaAresta: 0.9 } },
+    { id: "marfim", nome: "Marfim", skin: { cor: "#efe6d2", corNumero: "#2b1d12", sombraNumero: false, textura: "granito", corTextura: "#8a7a60", intensidadeTextura: 0.5, brilho: 0.25, contraste: 0.5 } },
+    { id: "ouro", nome: "Ouro", skin: { cor: "#d4a017", metal: 0.9, brilho: 0.9, contraste: 0.75, corNumero: "#3b2600", sombraNumero: false, aresta: "#6b4e00", alphaAresta: 0.8 } },
+    { id: "prata", nome: "Prata", skin: { cor: "#b8c0cc", metal: 0.9, brilho: 0.9, contraste: 0.75, corNumero: "#1d2430", sombraNumero: false, aresta: "#4a5260", alphaAresta: 0.8 } },
+    { id: "bronze", nome: "Bronze", skin: { cor: "#a0612c", metal: 0.8, brilho: 0.8, contraste: 0.72, corNumero: "#fff1dc", aresta: "#4a2a10", alphaAresta: 0.8 } },
+    { id: "marmore", nome: "Mármore", skin: { cor: "#f1f1ee", textura: "marmore", corTextura: "#5f6672", intensidadeTextura: 0.75, escalaTextura: 1.4, brilho: 0.6, contraste: 0.5, corNumero: "#202226", sombraNumero: false } },
+    { id: "galaxia", nome: "Galáxia", skin: { cor: "#10143a", textura: "galaxia", corTextura: "#7a4cff", intensidadeTextura: 0.9, escalaTextura: 1.2, brilho: 0.5, corNumero: "#ffffff", brilhoNumero: 0.5 } },
+    { id: "madeira", nome: "Madeira", skin: { cor: "#8b5a2b", textura: "madeira", corTextura: "#3b2210", intensidadeTextura: 0.9, brilho: 0.1, contraste: 0.55, corNumero: "#ffe9c4", fonte: "serif" } },
+    { id: "neon", nome: "Neon", skin: { cor: "#0b0b12", brilho: 0.3, contraste: 0.4, corNumero: "#39ff88", brilhoNumero: 1, sombraNumero: false, aresta: "#39ff88", alphaAresta: 0.55, espAresta: 1.6 } },
+    { id: "lava", nome: "Lava", skin: { cor: "#2a0a05", textura: "lava", corTextura: "#ff6a00", intensidadeTextura: 1, escalaTextura: 1.3, brilho: 0.3, corNumero: "#ffd9a0", brilhoNumero: 0.7 } },
+    { id: "gelo", nome: "Gelo", skin: { cor: "#9fe6ff", opacidade: 0.6, brilho: 1, contraste: 0.5, corNumero: "#05314a", sombraNumero: false, aresta: "#e8fbff", alphaAresta: 0.8 } },
+    { id: "carbono", nome: "Carbono", skin: { cor: "#16161a", textura: "carbono", intensidadeTextura: 1, escalaTextura: 0.8, brilho: 0.6, corNumero: "#ff3b3b", brilhoNumero: 0.4 } }
+  ];
+
+  function alvos(alvo) { return alvo === "todos" ? CHAVES : (CHAVES.indexOf(String(alvo)) >= 0 ? [String(alvo)] : []); }
+  function aparenciaAtual() { var o = {}; CHAVES.forEach(function (k) { o[k] = JSON.parse(JSON.stringify(SKINS[k])); }); return o; }
+  function definirAparencia(alvo, parcial) {
+    alvos(alvo).forEach(function (k) { SKINS[k] = limparSkin(parcial, SKINS[k]); });
+    salvarSkins();
+    return aparenciaAtual();
+  }
+  function aplicarPredefinido(id, alvo) {
+    var p = null;
+    PREDEFINIDOS.forEach(function (x) { if (x.id === id) p = x; });
+    if (!p) return aparenciaAtual();
+    alvos(alvo).forEach(function (k) { SKINS[k] = p.skin ? limparSkin(p.skin, skinPadrao(k)) : skinPadrao(k); });
+    salvarSkins();
+    return aparenciaAtual();
+  }
+  function restaurarAparencia() { CHAVES.forEach(function (k) { SKINS[k] = skinPadrao(k); }); salvarSkins(); return aparenciaAtual(); }
+  function exportarAparencia() { return JSON.stringify(aparenciaAtual()); }
+  function importarAparencia(texto) {
+    try {
+      var o = JSON.parse(texto);
+      if (!o || typeof o !== "object") return false;
+      var algum = false;
+      CHAVES.forEach(function (k) { if (o[k] && typeof o[k] === "object") { SKINS[k] = limparSkin(o[k], skinPadrao(k)); algum = true; } });
+      if (algum) salvarSkins();
+      return algum;
+    } catch (e) { return false; }
+  }
+
+  /* Desenha um dado de amostra (sem lançar) num contexto 2D qualquer, girando conforme o ângulo. */
+  function desenharAmostra(ctx, chave, x, y, R, ang) {
+    chave = String(chave);
+    if (CHAVES.indexOf(chave) < 0 || !ctx) return;
+    var kind = chave === "100" ? "tens" : Number(chave), salvo = cx;
+    cx = ctx;
+    try {
+      var eixo = norm([0.35, 1, 0.2]), sn = Math.sin(ang / 2);
+      var giro = [eixo[0] * sn, eixo[1] * sn, eixo[2] * sn, Math.cos(ang / 2)], incl = [Math.sin(-0.3), 0, 0, Math.cos(-0.3)];
+      render({ kind: kind, shape: getShape(kind), R: R, x: x, y: y, h: 0, q: qnorm(qmul(incl, giro)), alpha: 1, t0: 0, fl: null, vl: null });
+    } finally { cx = salvo; }
+  }
+
   window.Dados3D = {
     lancar: lancar,
     rolar: rolar,
@@ -815,7 +1120,12 @@
     lerMesa: lerMesa,
     estatisticaLote: estatisticaLote,
     suportado: function () { return !reduzido(); },
-    maxNaTela: MAX_DICE
+    maxNaTela: MAX_DICE,
+    aparencia: {
+      atual: aparenciaAtual, definir: definirAparencia, predefinidos: function () { return PREDEFINIDOS.map(function (p) { return { id: p.id, nome: p.nome, skin: p.skin || null }; }); },
+      aplicarPredefinido: aplicarPredefinido, restaurar: restaurarAparencia, exportar: exportarAparencia, importar: importarAparencia,
+      desenharAmostra: desenharAmostra, fontes: function () { return Object.keys(FONTES); }, texturas: function () { return TEXTURAS.slice(); }, chaves: function () { return CHAVES.slice(); }, padrao: function (k) { return skinPadrao(String(k)); }
+    }
   };
 })();
 

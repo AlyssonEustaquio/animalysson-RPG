@@ -74,3 +74,19 @@
 .dd-tempo b { color: var(--ink); }
 .dd-chip.rolando { opacity: .55; animation: dd-pulso 0.9s ease-in-out infinite; }
 @keyframes dd-pulso { 50% { opacity: 1; } }
+
+/* aparência dos dados */
+.dd-aparencia { margin-bottom: 14px; }
+.dd-alvos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.dd-alvo { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--box); color: var(--ink); font: inherit; font-size: .85rem; cursor: pointer; }
+.dd-alvo.on { border-color: var(--red); background: rgba(197, 49, 49, .18); font-weight: 700; }
+.dd-amostra { display: block; width: 100%; height: 130px; border: 1px solid var(--line); border-radius: 8px; background: radial-gradient(ellipse at 50% 30%, #5a606c, #373b44); cursor: pointer; }
+.dd-amo { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); vertical-align: -1px; }
+.dd-ap-grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 22px; margin-top: 4px; }
+@media (min-width: 760px) { .dd-ap-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1180px) { .dd-ap-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.dd-linha-ap { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; font-size: .88rem; }
+.dd-linha-ap > span { color: var(--mute); }
+.dd-linha-ap input[type="color"] { width: 44px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; }
+.dd-linha-ap select { max-width: 55%; padding: 6px 8px; }
+.dd-linha-ap input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--red); }
