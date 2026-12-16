@@ -1,7 +1,6 @@
 function postarRolagem(titulo, linhas, botoes) {
   if (window.ChatRolagens) window.ChatRolagens.postar(titulo, linhas, botoes);
 }
-/* O resultado só existe depois que o dado 3D para: o número é a face de cima lida do dado. */
 function rolarTeste(titulo, bonusTeste) {
   const pen = 2 * exaustao(), modo = S.modo;
   lancarDados(modo ? [20, 20] : [20], (v) => {

@@ -1,17 +1,9 @@
 (function () {
   if (window.Dados3D) return;
   var PHI = (1 + Math.sqrt(5)) / 2;
-  /* Física real (valores medidos/validados em literatura sobre dados):
-     - restituição 0,5 e atrito dinâmico 0,29 medidos para plástico impresso em MDF; dados de resina quicam um
-       pouco mais, então usamos 0,75 (impactos rápidos; cai a zero nos lentos, como na realidade).
-       Atrito do chão 0,05, perto do quase liso (0,01) dos rolers de dados em Cannon.js: o dado ricocheteia na
-       bandeja e leva ~2,5 s para parar, como nesses rolers. Paredes (bandeja): quique 0,95 e atrito 0,02;
-     - arremesso com giro de dezenas de rad/s e altura de queda de 10 a 40 cm;
-     - resistência do ar desprezível. Unidades em pixels, escala pelo tamanho real do dado (~14 mm). */
-  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.75, MU = 0.05, REST_P = 0.95, MU_P = 0.02, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 1;
-  /* Faixas sorteadas a cada arremesso: vel (m/s horizontal), altura (m), sobe (m/s para cima), giro (rad/s). */
-  var LANCE = { vel: [1.0, 2.6], altura: [0.15, 0.35], sobe: [0, 1.5], giro: [40, 140] };
-  var COPO = { vel: [0.8, 2.2], sobe: [0.8, 2.0], giro: [40, 140] };
+  var GRAV_MS2 = 9.81, DIE_M = 0.014, REST = 0.35, MU = 0.5, REST_P = 0.35, MU_P = 0, RODA = 0, AR = 0, DT = 1 / 960, GRAVA = 8, ESCALA_TEMPO = 0.2;
+  var LANCE = { vel: [0.5, 2], altura: [0.1, 0.3], sobe: [0.1, 0.5], giro: [0, 20] };
+  var COPO = { vel: [0.5, 1.5], sobe: [0.1, 0.5], giro: [0, 5] };
   var MAX_DICE = 26;
   var seqDado = 0, cv = null, cx = null, dice = [], posAtivas = [], raf = null, last = 0, W = 0, H = 0, dpr = 1;
   var fila = [], atual = null, lote = [], loteAgendado = false, previstos = [], aguardando = [], origemFn = null, lancadorId = null, flushTimer = null;
@@ -50,7 +42,6 @@
     var u = 1 - Math.random(), v = Math.random();
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   }
-  /* Orientação uniforme: componentes gaussianas normalizadas (sortear num cubo favorecia as diagonais). */
   function qrandom() { return qnorm([gauss(), gauss(), gauss(), gauss()]); }
 
   function buildShape(verts, strings, pairs, fontSize) {
@@ -147,7 +138,6 @@
     return s;
   }
 
-  /* Momento de inércia (massa 1, raio circunscrito 1) do sólido, por amostragem determinística do volume. */
   function inercia(s) {
     var seed = 12345, soma = 0, n = 0;
     function r() { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 * 2 - 1; }
@@ -208,8 +198,6 @@
       var hw = 0.5 * DT, dq = qmul([w[0] * hw, w[1] * hw, w[2] * hw, 0], q);
       q = qnorm([q[0] + dq[0], q[1] + dq[1], q[2] + dq[2], q[3] + dq[3]]);
       for (i = 0; i < nv; i++) rs[i] = rot(q, verts[i]);
-      /* Contatos vértice x plano. O quique é fixado UMA vez, pela velocidade de impacto (como Bullet/Box2D);
-         depois os impulsos acumulados (normal >= 0, atrito limitado por MU x normal) são resolvidos por iteração. */
       var cs = [], contato = false;
       for (i = 0; i < nv; i++) {
         var r = rs[i];
@@ -225,7 +213,6 @@
           var ct = { k: chave, r: r, P: P, T1: T1, T2: T2, pl: pl, bias: vn0 < -vmin ? -(pl === 0 ? REST : REST_P) * Math.min(1, (-vn0 - vmin) / (vfull - vmin)) * vn0 : 0, dn: 1 + (a0 * a0 + a1 * a1 + a2 * a2) / I,
             dt1: 1 + (c1 * c1 + c2 * c2 + c3 * c3) / I, dt2: 1 + (d1 * d1 + d2 * d2 + d3 * d3) / I, jn: 0, j1: 0, j2: 0 };
           if (mem) {
-            /* "warm start": reaproveita os impulsos do passo anterior para o contato em repouso não tremer */
             ct.jn = mem.jn; ct.j1 = mem.j1; ct.j2 = mem.j2;
             var Wx = P[0] * ct.jn + T1[0] * ct.j1 + T2[0] * ct.j2, Wy = P[1] * ct.jn + T1[1] * ct.j1 + T2[1] * ct.j2, Wz = P[2] * ct.jn + T1[2] * ct.j1 + T2[2] * ct.j2;
             v[0] += Wx; v[1] += Wy; v[2] += Wz;
@@ -274,7 +261,6 @@
       w[0] *= dm; w[1] *= dm; w[2] *= dm;
       if (n % GRAVA === GRAVA - 1) {
         out.push(p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
-        /* Repouso: o dado quase não saiu do lugar nem girou nos últimos 0,3 s (tolera o tremor numérico do contato). */
         var mi = out.length / 7;
         if (mi > 37) {
           var o = (mi - 37) * 7;
@@ -318,8 +304,6 @@
     return posAtivas;
   }
 
-  /* Joga o dado de verdade: nada é forçado. O dado cai, quica, rola e para; a face voltada para cima é o resultado.
-     A única escolha é a posição de repouso (tenta evitar parar em cima de outro dado, sem olhar a face). */
   function lancarFisico(d, geraInicio) {
     var melhor = null, melhorDist = -1, outros = posicoesOcupadas(d);
     for (var k = 0; k < 14; k++) {
@@ -410,7 +394,7 @@
     var lab = lancarFisico(d, function () { return inicioCopo(d); });
     if (d.prev) d.prev.value = valorDoRotulo(d.kind, lab);
     var agora = Date.now(), dur = (d.traj.n - 1) * d.traj.dt, resta = Math.max(0.4, (d.fimEm - agora) / 1000);
-    d.rate = Math.min(1.3, Math.max(0.75, dur / resta));
+    d.rate = ESCALA_TEMPO * Math.min(1.3, Math.max(0.75, dur / (resta * ESCALA_TEMPO)));
     d.fase = "voo";
     d.tl = agora;
     d.fimEm = agora + dur * 1000 / d.rate;
@@ -433,8 +417,6 @@
     lerDadoParado(d);
   }
 
-  /* LEITURA: o número entregue a quem pediu vem da FACE DE CIMA do dado desenhado, lida quando ele para.
-     (O dado só some da tela depois de parar, então todo dado com leitura pendente é lido antes de sair.) */
   function lerDadoParado(d) {
     var l = d.leitura;
     if (!l || d.lido) return;
@@ -478,7 +460,6 @@
     aplicarFrame(d, i, pos - i);
   }
 
-  /* ================= APARÊNCIA: cor, textura, acabamento e números ================= */
   var CHAVES = ["4", "6", "8", "10", "12", "20", "100"];
   var FONTES = {
     sans: '700 {s}px Roboto, Arial, sans-serif',
@@ -520,7 +501,6 @@
     };
   }
 
-  /* Valida um objeto de aparência (parcial) sobre uma base; campos desconhecidos ou inválidos são ignorados. */
   function limparSkin(entrada, base) {
     var out = JSON.parse(JSON.stringify(base));
     if (!entrada || typeof entrada !== "object") return out;
@@ -536,13 +516,13 @@
     return out;
   }
 
-  function salvarSkins() { try { window.localStorage.setItem(SKIN_ARMAZEM, JSON.stringify(SKINS)); } catch (e) { /* sem armazenamento: vale só nesta sessão */ } }
+  function salvarSkins() { try { window.localStorage.setItem(SKIN_ARMAZEM, JSON.stringify(SKINS)); } catch (e) { } }
   function iniciarSkins() {
     CHAVES.forEach(function (k) { SKINS[k] = skinPadrao(k); });
     try {
       var t = window.localStorage.getItem(SKIN_ARMAZEM), o = t ? JSON.parse(t) : null;
       if (o) CHAVES.forEach(function (k) { if (o[k]) SKINS[k] = limparSkin(o[k], skinPadrao(k)); });
-    } catch (e) { /* aparência salva inválida: usa o padrão */ }
+    } catch (e) { }
   }
   iniciarSkins();
 
@@ -563,7 +543,6 @@
     return c;
   }
 
-  /* ---- texturas geradas por código (repetem sem emenda; a semente muda a variação) ---- */
   function mulberry(seed) {
     var a = seed >>> 0;
     return function () {
@@ -670,7 +649,6 @@
     if (Date.now() < d.t0) return;
     var c = compilada(d.kind);
     var hm = d.h / (d.R / DIE_M), S = d.R / (1 - Math.min(0.6, hm / 1.1)), px = d.x;
-    /* a elevação nunca empurra o dado para fora do topo da tela */
     var py = d.y - Math.min(d.h * 0.2, Math.max(0, d.y - S - 4));
     cx.save();
     cx.globalAlpha = d.alpha;
@@ -784,7 +762,6 @@
     cx.restore();
   }
 
-
   function iniciarEtapa() {
     atual = fila.shift() || null;
     if (!atual) return;
@@ -813,7 +790,7 @@
         d.y = d.ay;
         d.h = 40;
         var sondas = [0, 1, 2].map(function () { var r = simular(d.shape, d.R, inicioCopo(d)); return (r.n - 1) * r.dt; }).sort();
-        d.shakeEnd = Math.max(now + 150, d.fimEm - sondas[1] * 1000 - 300);
+        d.shakeEnd = Math.max(now + 150, d.fimEm - sondas[1] * 1000 / ESCALA_TEMPO - 300);
       } else {
         d.traj = dd.traj;
         d.leitura = dd.leitura || null;
@@ -850,7 +827,6 @@
     lote = [];
     var etapa = null;
     rolls.forEach(function (r) {
-      /* Todos os dados da mesma rolagem são jogados JUNTOS (como na mesa), até o limite que cabe na tela. */
       var chave = (r.lanc == null ? "x" : r.lanc) + "|" + (r.agitar || "");
       var novo = !etapa || etapa.chave !== chave || etapa.dados.length + r.dados.length > MAX_DICE;
       if (novo) {
@@ -893,7 +869,6 @@
 
   var LADOS = [4, 6, 8, 10, 12, 20, 100];
 
-  /* Lança os dados na simulação física AGORA e devolve o valor que ficou para cima. A animação toca depois. */
   function jogar(sides, agitar, prev, leitura) {
     try {
       if (reduzido()) return null;
@@ -933,13 +908,11 @@
     return typeof v === "number" ? v : null;
   }
 
-  /* Lança o dado e entrega o número SÓ quando ele para, lido da face de cima: cb(valorLido, valorSimulado).
-     Devolve false se os dados 3D não estiverem disponíveis (quem chamou decide o que fazer). */
   function lancarELer(sides, cb) {
     var l = novaLeitura(sides, cb);
     var v = jogar(sides, 0, null, l);
     if (typeof v !== "number") return false;
-    l.timer = window.setTimeout(function () { /* rede de segurança: aba oculta por muito tempo */
+    l.timer = window.setTimeout(function () {
       if (l.sides === 100) {
         if (l.vals[0] == null) l.vals[0] = v >= 100 ? 0 : Math.floor(v / 10) * 10;
         if (l.vals[1] == null) l.vals[1] = v % 10;
@@ -982,7 +955,6 @@
     else aguardando.push(fn);
   }
 
-  /* ---- Diagnóstico e ajuste ao vivo (usado pela aba "Dados") ---- */
   var PADROES = JSON.stringify({ REST: REST, MU: MU, REST_P: REST_P, MU_P: MU_P, ESCALA_TEMPO: ESCALA_TEMPO, LANCE: LANCE, COPO: COPO });
 
   function configAtual() {
@@ -1010,7 +982,6 @@
 
   function restaurarPadroes() { return configurar(JSON.parse(PADROES)); }
 
-  /* Lê a face de cima dos dados que estão na tela. Dados ainda em movimento voltam com valor null. */
   function lerMesa() {
     return dice.map(function (d) {
       var parado = d.fase === "fim";
@@ -1018,7 +989,6 @@
     });
   }
 
-  /* Lança n dados SEM animação e acumula a contagem das faces (teste de justiça e de comportamento). */
   function estatisticaLote(sides, n, acc) {
     sides = Number(sides);
     if (LADOS.indexOf(sides) < 0) return null;
@@ -1042,7 +1012,6 @@
     return acc;
   }
 
-  /* ---- Aparência: API usada pela aba "Dados" ---- */
   var PREDEFINIDOS = [
     { id: "classico", nome: "Clássico" },
     { id: "rubi", nome: "Rubi", skin: { cor: "#b3122a", opacidade: 0.82, brilho: 0.9, contraste: 0.7, corNumero: "#ffe9ec", aresta: "#5a0010", alphaAresta: 0.7, brilhoNumero: 0.15 } },
@@ -1090,7 +1059,6 @@
     } catch (e) { return false; }
   }
 
-  /* Desenha um dado de amostra (sem lançar) num contexto 2D qualquer, girando conforme o ângulo. */
   function desenharAmostra(ctx, chave, x, y, R, ang) {
     chave = String(chave);
     if (CHAVES.indexOf(chave) < 0 || !ctx) return;
@@ -1129,9 +1097,6 @@
   };
 })();
 
-/* Segura-visual: enquanto os dados rolam e o golpe é animado, a tela continua mostrando
-   o PV / estado de morte de ANTES do dano. O dano real já foi calculado, mas só aparece
-   depois que os dados param e a animação do ataque termina (liberar). */
 (function () {
   if (window.VisualCombate) return;
   var presos = {}, pendentes = [], timer = null, TEMPO_MAX = 20000;

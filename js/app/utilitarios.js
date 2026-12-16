@@ -11,8 +11,6 @@ const shuf = (a) => {
   }
   return a;
 };
-/* Lança dados 3D e entrega os números só quando TODOS pararem, lidos da face de cima de cada dado.
-   Se os dados 3D não estiverem disponíveis (movimento reduzido), sorteia sem animação. */
 function lancarDados(faces, cb) {
   const D = window.Dados3D, lista = faces.map((f) => Math.max(2, +f || 20));
   const fora = lista.map((f) => 1 + Math.floor(Math.random() * f));
@@ -24,7 +22,6 @@ function lancarDados(faces, cb) {
     if (!ok) { out[i] = fora[i]; if (--falta === 0) cb(out); }
   });
 }
-/* qtd valores de "4d6 descartando o menor", cada um lido dos dados 3D. */
 function sortear4d6(qtd, cb) {
   lancarDados(new Array(qtd * 4).fill(6), (v) => {
     const r = [];

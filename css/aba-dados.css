@@ -1,4 +1,3 @@
-/* Aba "Dados": usa as mesmas variáveis de cor do app (--card, --line, --ink, --mute, --red, --ok). */
 .dd-pagina { display: block; padding-bottom: 28px; }
 .dd-colunas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
 .dd-col { display: grid; gap: 14px; min-width: 0; }
@@ -75,7 +74,6 @@
 .dd-chip.rolando { opacity: .55; animation: dd-pulso 0.9s ease-in-out infinite; }
 @keyframes dd-pulso { 50% { opacity: 1; } }
 
-/* aparência dos dados */
 .dd-aparencia { margin-bottom: 14px; }
 .dd-alvos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .dd-alvo { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--box); color: var(--ink); font: inherit; font-size: .85rem; cursor: pointer; }

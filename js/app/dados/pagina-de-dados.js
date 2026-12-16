@@ -1,8 +1,3 @@
-/* Aba "Dados": laboratório para testar tudo sobre os dados 3D.
-   - rolar qualquer combinação (d4 a d100): cada número é lido da face de cima do dado 3D quando ele para;
-   - testar o dado do copo (o mesmo caminho das perícias);
-   - teste de justiça (milhares de lançamentos sem animação, com qui-quadrado);
-   - ajuste da física ao vivo (quique, atrito, arremesso, câmera lenta). */
 (function () {
   var LADOS = [4, 6, 8, 10, 12, 20, 100];
   var PREDEFINIDOS = [
@@ -61,9 +56,7 @@
     return f;
   }
 
-  /* ---------- estatística ---------- */
   function gamaQ(a, x) {
-    /* Q(a, x): gama incompleta superior regularizada (Numerical Recipes). */
     if (x <= 0) return 1;
     var gln = lnGama(a), i;
     if (x < a + 1) {
@@ -97,8 +90,6 @@
     return s[Math.min(s.length - 1, Math.floor(s.length * (p == null ? 0.5 : p)))];
   }
 
-  /* ---------- rolagem ---------- */
-  /* Nada é sorteado aqui: cada número é a face de cima do dado 3D, lida quando ele para de rolar. */
   function totalDe(item) {
     return item.valores.reduce(function (t, x) { return t + x.v; }, 0) + item.mod;
   }
@@ -155,7 +146,6 @@
     atualizarResultado();
   }
 
-  /* ---------- teste de justiça ---------- */
   function rodarTeste() {
     if (DD.rodando || !api() || !api().estatisticaLote) return;
     var lados = DD.statsLados, alvo = DD.statsN, acc = null, feito = 0, bloco = lados === 100 ? 60 : 150;
@@ -205,7 +195,6 @@
     return h;
   }
 
-  /* ---------- física ao vivo ---------- */
   function fmt(v) { return (Math.round(v * 1000) / 1000).toString(); }
 
   function htmlFisica() {
@@ -235,8 +224,6 @@
       "var COPO = { vel: " + fx(c.COPO.vel) + ", sobe: " + fx(c.COPO.sobe) + ", giro: " + fx(c.COPO.giro) + " };";
   }
 
-
-  /* ---------- aparência dos dados ---------- */
   var AP_NOMES = { todos: "Todos", 4: "d4", 6: "d6", 8: "d8", 10: "d10", 12: "d12", 20: "d20", 100: "d100" };
   var AP_GRUPOS = [
     { grupo: "Corpo do dado", campos: [
@@ -316,7 +303,6 @@
     });
   }
 
-  /* Prévia ao vivo: os 7 dados girando com a aparência atual (para quando a página sai da tela). */
   var AMOSTRA = { raf: 0 };
   function iniciarAmostra() {
     window.cancelAnimationFrame(AMOSTRA.raf);
@@ -342,7 +328,6 @@
 
   function apMensagem(t) { var m = document.getElementById("dd-ap-msg"); if (m) m.textContent = t; }
 
-  /* ---------- HTML ---------- */
   var ROTULO_STATUS = { ok: "✔ lido do dado", erro: "✘ diverge", aguardando: "⏳ rolando", parcial: "• parcial", sem3d: "• sem 3D" };
 
   function htmlResultado() {
@@ -353,7 +338,7 @@
     it.valores.forEach(function (x) { h += '<span class="dd-chip' + (x.v == null ? " rolando" : "") + '"><small>d' + x.lados + "</small>" + (x.v == null ? "⋯" : x.v) + "</span>"; });
     if (it.mod) h += '<span class="dd-chip mod"><small>mod</small>' + (it.mod > 0 ? "+" : "") + it.mod + "</span>";
     h += '</div><div class="dd-status ' + it.status + '"><b>' + ROTULO_STATUS[it.status] + "</b> " + escHtml(it.detalhe) + "</div>";
-    if (it.duracao) h += '<div class="dd-tempo">⏱ do lançamento até o último dado parar: <b>' + it.duracao.toFixed(1).replace(".", ",") + " s</b> (compare com o site que você quer imitar com um cronômetro)</div>";
+    if (it.duracao) h += '<div class="dd-tempo">⏱ do lançamento até o último dado parar: <b>' + it.duracao.toFixed(1).replace(".", ",") + " s</b></div>";
     return h;
   }
 
@@ -391,7 +376,6 @@
     iniciarAmostra();
   }
 
-  /* ---------- atualizações parciais (não recriam a página) ---------- */
   function atualizarResultado() {
     var r = document.getElementById("dd-resultado"), hi = document.getElementById("dd-historico");
     if (r) r.innerHTML = htmlResultado();
@@ -464,8 +448,8 @@
     copiar: function () {
       if (!api() || !api().configAtual) return;
       var t = textoConfig(), ta = document.getElementById("dd-config");
-      if (ta) { ta.style.display = "block"; ta.value = "/* cole no topo de js/rolagem/dados-3d.js */\n" + t; ta.focus(); ta.select(); }
-      try { if (navigator.clipboard) navigator.clipboard.writeText(t); } catch (e) { /* o texto fica na caixa */ }
+      if (ta) { ta.style.display = "block"; ta.value = t; ta.focus(); ta.select(); }
+      try { if (navigator.clipboard) navigator.clipboard.writeText(t); } catch (e) { }
     }
   };
   var APCTL = {
@@ -512,7 +496,7 @@
       ta.style.display = "block";
       ta.value = a.exportar();
       ta.select();
-      try { if (navigator.clipboard) navigator.clipboard.writeText(ta.value); } catch (e) { /* o texto fica na caixa */ }
+      try { if (navigator.clipboard) navigator.clipboard.writeText(ta.value); } catch (e) { }
       apMensagem("Texto exportado (copiado, se o navegador permitir). Guarde para recriar estes dados depois.");
     },
     apImportar: function () {
