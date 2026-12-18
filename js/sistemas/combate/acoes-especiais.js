@@ -345,6 +345,89 @@ C.descansarCurto = function(t, dadoVida) {
       registrar(L);
       return L;
     };
+function celulaLivreEspecial(t, x, y) {
+      if (env.celulaLivre) return env.celulaLivre(t, x, y);
+      var sq = raio(t);
+      return !toks().some(function(o) {
+        return o !== t && !o.morto && x < o.x + raio(o) && x + sq > o.x && y < o.y + raio(o) && y + sq > o.y;
+      });
+    }
+function alvoDeCura(t, a) {
+      var alc = a.alcanceCorpo || 1;
+      var cand = toks().filter(function(o) {
+        return o !== t && viva(o) && !hostis(t, o) && o.hp > 0 && o.hp < o.hpMax && dist(t, o) <= alc;
+      });
+      cand.sort(function(x, y) {
+        return x.hp / x.hpMax - y.hp / y.hpMax;
+      });
+      return cand[0] || null;
+    }
+function destinoTeleporte(t, a, alvo, alcanceAtaque) {
+      var R = a.alcance || 6, reach = Math.max(1, alcanceAtaque || 1), sq = raio(t), melhor = null, melhorChave = Infinity;
+      function considerar(x, y) {
+        if (Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) > R) return;
+        if (x === t.x && y === t.y) return;
+        if (!celulaLivreEspecial(t, x, y)) return;
+        var fantasma = { x: x, y: y, raio: sq };
+        if (env.linhaVisao && !env.linhaVisao(t, fantasma)) return;
+        var d = alvo ? dist(fantasma, alvo) : 0;
+        var chave = Math.max(0, d - reach) * 1000 + Math.max(Math.abs(x - t.x), Math.abs(y - t.y));
+        if (chave < melhorChave) {
+          melhorChave = chave;
+          melhor = { x: x, y: y };
+        }
+      }
+      if (alvo) {
+        var ar = raio(alvo), lim = reach + 1;
+        for (var dx = -lim - sq; dx <= ar + lim; dx++) for (var dy = -lim - sq; dy <= ar + lim; dy++) considerar(alvo.x + dx, alvo.y + dy);
+      }
+      if (!melhor) for (var ex = -R; ex <= R; ex++) for (var ey = -R; ey <= R; ey++) considerar(t.x + ex, t.y + ey);
+      return melhor;
+    }
+C.usarAcaoEspecial = function(t, a, opcoes) {
+      opcoes = opcoes || {};
+      preparar(t);
+      if (!a || ["cura", "teleporte", "invisivel"].indexOf(a.tipo) < 0) return { ok: false, linhas: ["Ação não suportada."] };
+      if (a.recarga && t.recargas && t.recargas[a.nome] === false) return { ok: false, linhas: [nomeDe(t) + ": " + a.nome + " aguarda recarga."] };
+      var usoChave = "acao:" + a.nome;
+      if (a.usosDia) {
+        t.usos = t.usos || {};
+        if ((t.usos[usoChave] || 0) >= a.usosDia) return { ok: false, linhas: [nomeDe(t) + " não tem mais usos de " + a.nome + " hoje."] };
+      }
+      var L = [], alvo = opcoes.alvo || null, destino = null, curado = null;
+      if (a.tipo === "cura") {
+        curado = alvo || alvoDeCura(t, a);
+        if (!curado || hostis(t, curado) || dist(t, curado) > (a.alcanceCorpo || 1)) return { ok: false, linhas: ["Nenhuma criatura aliada ferida ao alcance do toque."] };
+      } else if (a.tipo === "teleporte") {
+        destino = destinoTeleporte(t, a, alvo, opcoes.alcanceAtaque);
+        if (!destino) return { ok: false, linhas: ["Nenhum espaço livre visível ao alcance do teleporte."] };
+      }
+      if (!opcoes.semGastar) {
+        var g = C.gastar(t, a.bonus ? "bonus" : "acao");
+        if (!g.ok) return { ok: false, linhas: [g.motivo] };
+      }
+      if (a.usosDia) t.usos[usoChave] = (t.usos[usoChave] || 0) + 1;
+      if (a.recarga) {
+        if (!t.recargas) t.recargas = {};
+        t.recargas[a.nome] = false;
+      }
+      if (a.tipo === "cura") {
+        var r = rolar(a.dados, false);
+        L.push(nomeDe(t) + " usa " + a.nome + " em " + nomeDe(curado) + " (" + a.dados + ": " + r.total + ").");
+        L = L.concat(curar(curado, r.total));
+        if (a.curaVeneno && removerCondicao(curado, "envenenado")) L.push(nomeDe(curado) + " deixa de estar envenenado.");
+      } else if (a.tipo === "teleporte") {
+        var de = { x: t.x, y: t.y };
+        env.mover(t, destino.x, destino.y);
+        L.push(nomeDe(t) + " usa " + a.nome + " e reaparece a " + mts(Math.max(Math.abs(destino.x - de.x), Math.abs(destino.y - de.y))) + " m de distância.");
+      } else {
+        var msg = aplicarCondicao(t, "invisivel", { fonte: "invisibilidade" });
+        t.invisDeAcao = true;
+        L.push(nomeDe(t) + " usa " + a.nome + ". " + (msg || "") + " A invisibilidade termina quando atacar.");
+      }
+      if (!opcoes.semRegistrar) registrar(L);
+      return { ok: true, linhas: L };
+    };
 C.descansarLongo = function(t) {
       var s = stats(t), L = [];
       preparar(t);

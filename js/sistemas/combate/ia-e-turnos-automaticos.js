@@ -66,6 +66,36 @@ function* turnoIAEtapas(t) {
       var atkAcoes = acoes.filter(function(a) {
         return a.tipo === "ataque";
       });
+      var curaAcao = acoes.find(function(a) {
+        return a.tipo === "cura" && (!a.recarga || t.recargas[a.nome] !== false);
+      });
+      if (curaAcao && t.eco.acao) {
+        var ferido = alvoDeCura(t, curaAcao);
+        if (ferido && ferido.hp / ferido.hpMax <= 0.5) {
+          var rc = C.usarAcaoEspecial(t, curaAcao, { alvo: ferido, semGastar: true, semRegistrar: true });
+          if (rc.ok) {
+            t.eco.acao = false;
+            yield { linhas: rc.linhas };
+            return;
+          }
+        }
+      }
+      var teleAcao = acoes.find(function(a) {
+        return a.tipo === "teleporte" && (!a.recarga || t.recargas[a.nome] !== false);
+      });
+      if (teleAcao && atkAcoes.length && (teleAcao.bonus ? t.eco.bonus : t.eco.acao)) {
+        var alcMelhor = Math.max.apply(null, atkAcoes.map(function(a) {
+          return a.modo === "distancia" ? a.alcanceNormal : a.alcanceCorpo;
+        }));
+        if (dist(t, alvo) > alcMelhor + movimentoRestante(t)) {
+          var rt = C.usarAcaoEspecial(t, teleAcao, { alvo: alvo, alcanceAtaque: alcMelhor, semGastar: true, semRegistrar: true });
+          if (rt.ok) {
+            if (teleAcao.bonus) t.eco.bonus = false;
+            else t.eco.acao = false;
+            yield { linhas: rt.linhas };
+          }
+        }
+      }
       var salvaAcoes = acoes.filter(function(a) {
         return a.tipo === "salva" && a.recarga && t.recargas[a.nome] !== false;
       });

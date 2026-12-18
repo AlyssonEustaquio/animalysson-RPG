@@ -354,6 +354,9 @@ function getCombat() {
       fichaGastar: fichaGastar,
       pcAtaquePadrao: combatDefaultAttack,
       linhaVisao: combatLineOfSight,
+      celulaLivre: function(t, x, y) {
+        return canOccupy(x, y, t) && !combatOccupied(x, y, Math.max(1, t.raio || 1), t);
+      },
       mover: function(t, x, y) {
         t.x = x;
         t.y = y;

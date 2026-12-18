@@ -99,6 +99,27 @@ function parseAcaoMonstro(a, todas) {
         repete: /repetir o teste de resistencia/.test(baixo)
       };
     }
+    var nn = norm(nome), usosDia = nome.match(/\((\d+)\/dia\)/i);
+    if (usosDia) base.usosDia = Number(usosDia[1]);
+    if (/teleport|teletransport/.test(nn)) {
+      var al = baixo.match(/ate\s+([\d,.]+)\s*(metros?|m|pes|ft)\b/);
+      base.tipo = "teleporte";
+      base.alcance = al ? cellsDeMedida(al[1], al[2]) : 6;
+      base.bonus = /acao bonus/.test(baixo);
+      return base;
+    }
+    if (/toque de cura/.test(nn)) {
+      var dm = desc.match(/\((\d+d\d+(?:\s*[+-]\s*\d+)?)\)\s*pontos de vida/i);
+      base.tipo = "cura";
+      base.dados = dm ? dm[1].replace(/\s/g, "") : "2d8+2";
+      base.alcanceCorpo = 1;
+      base.curaVeneno = /neutraliza|remove todas as doen/.test(baixo);
+      return base;
+    }
+    if (/invisibilidade|passagem invisivel/.test(nn)) {
+      base.tipo = "invisivel";
+      return base;
+    }
     base.tipo = "texto";
     return base;
   }

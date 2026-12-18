@@ -138,6 +138,33 @@ function openCombatMenu() {
         }, off, a.descricao);
       });
     }
+    if (st.tipo === "monstro") {
+      st.ataques.filter(function(a) {
+        return a.tipo === "cura" || a.tipo === "teleporte" || a.tipo === "invisivel";
+      }).forEach(function(a) {
+        var off = a.recarga && actor.recargas && actor.recargas[a.nome] === false ? "Aguardando recarga." : null;
+        var rotulo = a.nome.replace(/\s*\(Recarga[^)]*\)/, "");
+        add(acao, rotulo, a.bonus ? "bonus" : "acao", function() {
+          function executar(alvo) {
+            var r = C.usarAcaoEspecial(actor, a, { alvo: alvo || null });
+            if (!r.ok) {
+              combatShowLog(rotulo, r.linhas);
+              return;
+            }
+            combatFinishAction({ linhas: r.linhas });
+          }
+          if (a.tipo === "cura") {
+            combatPickToken(rotulo, "Criatura aliada ferida ao alcance do toque.", combatNearby(actor, function(t) {
+              return !C.hostis(actor, t) && t !== actor && t.hp > 0 && t.hp < t.hpMax && C.dist(actor, t) <= (a.alcanceCorpo || 1);
+            }), executar);
+          } else if (a.tipo === "teleporte") {
+            combatPickToken(rotulo, "Para perto de qual criatura?", state.tokens.filter(function(t) {
+              return t !== actor && !t.morto && t.hp > 0 && C.hostis(actor, t);
+            }), executar);
+          } else executar(null);
+        }, off, a.descricao);
+      });
+    }
     add(acao, "Agarrar", "acao", function() {
       combatPickToken("Agarrar", "Alvo adjacente (CD 8 + Força + proficiência).", combatNearby(actor, function(t) {
         return C.hostis(actor, t) && C.dist(actor, t) <= 1;

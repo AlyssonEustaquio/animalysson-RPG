@@ -95,6 +95,16 @@ function derrotar(t, L) {
       });
       L.push(nomeDe(t) + " foi derrotado.");
     }
+function testarConcentracao(t, dano, L) {
+      if (!t.concentracao) return;
+      var cd = Math.min(30, Math.max(10, Math.floor(dano / 2)));
+      var rs = C.salvar(t, "CON", cd, { chave: "concentracao" });
+      L.push(rs.texto + " (Concentração em " + t.concentracao + ")");
+      if (!rs.sucesso) {
+        L.push(nomeDe(t) + " perde a concentração em " + t.concentracao + ".");
+        t.concentracao = null;
+      }
+    }
 function aplicarDano(t, partes, ctx) {
       ctx = ctx || {};
       if (global.VisualCombate) global.VisualCombate.segurar(t);
@@ -142,6 +152,7 @@ function aplicarDano(t, partes, ctx) {
       L.push(nomeDe(t) + " sofre " + totalCausado + " de dano [" + detalhes.join(", ") + "].");
       if (!restante) {
         L.push(pontosDeVidaTexto(t) + ".");
+        testarConcentracao(t, totalCausado, L);
         return { linhas: L, total: totalCausado };
       }
       if (ehJogador(t) && jaCaido) {
@@ -163,15 +174,7 @@ function aplicarDano(t, partes, ctx) {
       if (novo > 0) {
         t.hp = novo;
         L.push(pontosDeVidaTexto(t) + ".");
-        if (t.concentracao) {
-          var cd = Math.min(30, Math.max(10, Math.floor(totalCausado / 2)));
-          var rs = C.salvar(t, "CON", cd, { chave: "concentracao" });
-          L.push(rs.texto + " (Concentração em " + t.concentracao + ")");
-          if (!rs.sucesso) {
-            L.push(nomeDe(t) + " perde a concentração em " + t.concentracao + ".");
-            t.concentracao = null;
-          }
-        }
+        testarConcentracao(t, totalCausado, L);
         return { linhas: L, total: totalCausado };
       }
       var excesso = -novo;
@@ -313,6 +316,10 @@ function atacar(att, alvo, atq, opts) {
       var ev = fxEmitir({ k: "golpe", de: fxSnap(att), para: fxSnap(alvo), nome: atq.nome, arma: !!atq.arma, distancia: !!atq.distancia, magia: !!atq.magia, tipoDano: atq.dano && atq.dano[0] ? atq.dano[0].tipo : "", acertou: false, critico: false, dano: 0, matou: false, seed: Math.floor(Math.random() * 1e6) });
       var estavaVivo = !alvo.morto;
       var r = atacarBase(att, alvo, atq, opts);
+      if (r && r.ok && att.invisDeAcao) {
+        att.invisDeAcao = false;
+        if (removerCondicao(att, "invisivel")) r.linhas.push(nomeDe(att) + " deixa de estar invisível ao atacar.");
+      }
       if (!r || !r.ok) {
         var fila = window.CombateEventos, i = fila.indexOf(ev);
         if (i >= 0) fila.splice(i, 1);
